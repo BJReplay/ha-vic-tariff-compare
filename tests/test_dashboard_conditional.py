@@ -1,11 +1,12 @@
 """Regression checks for conditional offers in the dashboard."""
-from test_dashboard import DashboardTests as dashboard_tests
 import unittest
+
+import test_dashboard
 
 
 class ConditionalDashboardTests(unittest.TestCase):
     def setUp(self):
-        self.dashboard = dashboard_tests()
+        self.dashboard = test_dashboard.DashboardTests()
         self.dashboard.setUp()
         self.response = {'computed_at': '2026-01-10T08:00:00+00:00'}
         self.offer = {
@@ -41,7 +42,3 @@ class ConditionalDashboardTests(unittest.TestCase):
         self.assertIn('Conditional &lt;offer&gt;', review)
         self.assertNotIn('Known terms', review)
         self.assertNotIn('Conditional', self.dashboard.card(2, 'refresh_failed', attrs))
-
-
-# Keep the imported fixture TestCase out of unittest discovery in this module.
-del dashboard_tests
