@@ -2,12 +2,26 @@
 
 Compare publicly advertised Victorian residential electricity offers against the grid import and export already recorded in Home Assistant. The integration fetches and filters the offers, estimates usage and supply charges less feed-in credits, and ranks the offers it can price. This is a replay of **today’s advertised rates**, not a recreation of historical bills or a recommendation that a retailer will accept your application.
 
+
+[![Marketplace](https://img.shields.io/badge/HACS-Default-orange.svg?style=for-the-badge&logo=homeassistant&logoColor=white)](https://hacs.xyz/docs/marketplace/)
+![Australia region](https://img.shields.io/badge/Region-Australia-0A84FF?style=for-the-badge)
+![Cloud polling](https://img.shields.io/badge/IoT%20Class-cloud_polling-1f6feb?style=for-the-badge)
+[![GitHub Release](https://img.shields.io/github/v/release/BJReplay/ha-vic-tariff-compare?style=for-the-badge)](https://github.com/BJReplay/ha-vic-tariff-compare/releases/latest)
+[![hacs_downloads](https://img.shields.io/github/downloads/BJReplay/ha-vic-tariff-compare/latest/total?style=for-the-badge)](https://github.com/BJReplay/ha-vic-tariff-compare/releases/latest)
+<!--  [![Endpoint Badge](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FBJReplay%2Fha-vic-tariff-compare%2Frefs%2Fheads%2Fmain%2F.github%2Fbadges%2Fmax-downloads.json&style=for-the-badge)](https://github.com/BJReplay/ha-vic-tariff-compare/releases/latest)  -->
+[![GitHub License](https://img.shields.io/github/license/BJReplay/ha-vic-tariff-compare?style=for-the-badge&color=brightgreen)](https://github.com/BJReplay/ha-vic-tariff-compare?tab=Apache-2.0-1-ov-file)
+[![GitHub commit activity](https://img.shields.io/github/commit-activity/y/BJReplay/ha-vic-tariff-compare?style=for-the-badge&color=0A84FF)](https://github.com/BJReplay/ha-vic-tariff-compare/commits/main/)
+[![Tests](https://img.shields.io/github/actions/workflow/status/BJReplay/ha-vic-tariff-compare/tests.yml?branch=main&label=tests&style=for-the-badge)](https://github.com/BJReplay/ha-vic-tariff-compare/actions/workflows/tests.yml)
+[![Maintenance](https://img.shields.io/maintenance/yes/2027?style=for-the-badge&color=brightgreen)](https://github.com/BJReplay/ha-vic-tariff-compare/commits/main/)
+<!-- ha-marketplace:exclude-start -->
+[![Open your Home Assistant instance and open a repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=BJReplay&repository=ha-vic-tariff-compare&category=integration)
+
 ## Install and configure
 
 1. In HACS, add `BJReplay/ha-vic-tariff-compare` as a custom repository in the **Integration** category, then install **Victorian Tariff Compare** from an available version. To test a branch before it is merged or released, use the manual installation below.
 2. For manual installation, copy the repository’s `custom_components/vic_tariff_compare/` directory to `/config/custom_components/vic_tariff_compare/`. When updating, retain any existing `data/` boundary files. Restart Home Assistant.
 3. Open **Settings → Devices & services → Add integration → Victorian Tariff Compare**. Confirm the Victorian supply postcode and the **distributor on your bill**, not the retailer. Choose a cumulative grid import energy sensor and either a cumulative grid export energy sensor or explicit **This property does not export** mode. Use **Reconfigure** to change those settings later.
-4. Optionally declare battery/EV ownership and select equipment sensors. Ownership and telemetry are independent: a battery or EV can be declared without sensors. Battery charge/discharge energy, battery power, EV charger energy, and EV charger power are optional. They are not added to grid use or used to shorten the grid history window. The energy calculation does not infer export from solar production, equipment power, or state of charge.
+4. Optionally declare battery/EV ownership and select equipment sensors. Future releases will be able to use these for filtering and analysis.  Ownership and telemetry are independent: a battery or EV can be declared without sensors. Battery charge/discharge energy, battery power, EV charger energy, and EV charger power are optional. They are not added to grid use or used to shorten the grid history window. The energy calculation does not infer export from solar production, equipment power, or state of charge.
 
 Grid sensors need Recorder hourly cumulative energy statistics (`sum` in Wh or kWh). Compatible sensors can be saved before history accumulates. The setup review describes the available hourly history; the net ranking further requires complete Melbourne calendar days.
 
@@ -33,15 +47,15 @@ The ranking and boundary download actions require an administrator when called b
 
 ## What gets priced
 
-- Net ranking uses up to 12 months of **complete Melbourne billing days**, including daylight-saving transitions. If export is enabled, both grid sensors must cover every hour included in a day. Missing data is never zero. No results are annualised.
+- Net ranking uses up to 12 months of **complete billing days**, including daylight-saving transitions. If export is enabled, both grid sensors must cover every hour included in a day. Missing data is never zero. No results are annualised.
 - Supports flat and hourly-aligned residential import rates, standard daily supply charges, and unambiguous current retailer flat or hourly-aligned feed-in rates. Import and supply include GST. Feed-in credits use the published rate without a GST uplift for ordinary residential exporters not registered for GST.
 - Fees, metering charges, discounts, incentives and concessions are excluded. Stale, geographically unresolved and unsupported offers are not ranked. Examples include demand charges, banded supply, tiers or caps that cannot be modelled, public-holiday or sub-hour windows, and ambiguous feed-in rates. Offers needing eligibility confirmation are priced in a separate group, not treated as confirmed matches.
 
 ## Location, offer coverage and privacy
 
-Manual postcode/distributor entry does not require boundary files. The [distributor boundary action](docs/distributor-boundaries.md) downloads a statewide map and performs the location lookup locally. Postcode boundaries remain optional and separately sourced from [Vicmap Admin Postcode Polygon](https://<scrubbed-url-domain>/dataset/vicmap-admin-postcode-polygon). The confirmed distributor takes precedence over suggestions.
+Manual postcode/distributor entry does not require boundary files. The [distributor boundary action](docs/distributor-boundaries.md) downloads the statewide [Victorian Planning Electricity Distributor layer](https://spatial.planning.vic.gov.au/gis/rest/services/electricity_infrastructure/MapServer/9) and performs the location lookup locally. Postcode boundaries are optional and sourced separately from [Vicmap Admin Postcode Polygon](https://discover.data.vic.gov.au/dataset/vicmap-admin-postcode-polygon). The confirmed distributor takes precedence over suggestions.
 
-Offer discovery uses the public CDR Register Brands Summary v2 `productBaseUri` plus starter routes from the [AER retailer URI directory](https://<scrubbed-url-domain>/documents/consumer-data-right-energy-retailer-base-uris-and-cdr-brands). The [AER product reference data](https://<scrubbed-url-domain>/energy-product-reference-data) is paginated and details are fetched for plausible matches only. Source availability determines coverage. Coordinates, equipment ownership and grid history are not sent to the public data services.
+Offer discovery uses the public CDR Register Brands Summary v2 `productBaseUri` field and starter routes from the [AER retailer URI directory](https://www.aer.gov.au/documents/consumer-data-right-energy-retailer-base-uris-and-cdr-brands). The integration fetches [AER product reference data](https://www.aer.gov.au/energy-product-reference-data) for advertised plans and requests full details only for plausible local matches. Coordinates, equipment ownership and grid history are not sent to these services.
 
 `known_checks_met` means simple known requirements passed, not retailer approval. `no_restrictions_reported` does not prove eligibility. `needs_review` includes conditions the integration cannot verify, such as approved equipment, VPP enrolment, memberships, retailer relationships and meter restrictions. `not_eligible` means a supported requirement conflicts with the setup declaration. Usage alone does not verify eligibility.
 
