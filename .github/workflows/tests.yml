@@ -4,8 +4,6 @@ on:
   push:
     branches:
       - main
-      - net-cost-dashboard
-      - community-dashboard
   pull_request:
   workflow_dispatch:
 
