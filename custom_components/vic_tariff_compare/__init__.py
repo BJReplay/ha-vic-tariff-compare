@@ -16,6 +16,7 @@ from .boundary_actions import async_setup_boundary_actions
 from .catalogue import Client, public_offer, refresh
 from .const import DOMAIN
 from .eligibility import location_match
+from .import_actions import async_setup_import_actions
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -103,6 +104,8 @@ async def async_setup(hass, config):
             if isinstance(current, CatalogueRuntime):
                 return current
         raise HomeAssistantError("Configure Victorian Tariff Compare first.")
+
+    async_setup_import_actions(hass, runtime)
 
     async def handle_refresh(call):
         active = runtime()

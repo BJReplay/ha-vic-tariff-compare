@@ -1,0 +1,115 @@
+"""Home Assistant action to compare cached offers against Recorder grid imports."""
+import asyncio
+from datetime import datetime, timedelta, timezone
+from decimal import Decimal
+import logging
+
+from homeassistant.components.recorder import get_instance
+from homeassistant.components.recorder.statistics import get_metadata, statistics_during_period
+from homeassistant.core import SupportsResponse, callback
+from homeassistant.exceptions import HomeAssistantError, Unauthorized
+from homeassistant.helpers import entity_registry as er
+from homeassistant.util import dt as dt_util
+
+from .catalogue import public_offer
+from .const import DOMAIN
+from .coverage import window
+from .eligibility import location_match
+from .import_pricing import HOUR, Unsupported, hourly_import, rank_import
+
+_LOGGER = logging.getLogger(__name__)
+
+
+def _read(hass, sensor, start, end):
+    record = get_metadata(hass, statistic_ids={sensor}).get(sensor)
+    if not record or not record[1].get('has_sum'):
+        return None, []
+    unit = record[1].get('unit_of_measurement')
+    rows = statistics_during_period(hass, start - timedelta(hours=1), end, {sensor}, 'hour', None, {'sum'})
+    return unit, rows.get(sensor, [])
+
+
+def _sensor(hass, config):
+    registry_id = config.get('sensor_registry_ids', {}).get('grid_import')
+    if registry_id:
+        return next((row.entity_id for row in er.async_get(hass).entities.values() if row.id == registry_id), None)
+    return config.get('grid_import')
+
+
+def _iso(stamp):
+    return datetime.fromtimestamp(stamp, timezone.utc).isoformat()
+
+
+def _compare(snapshot, config, intervals, now, runtime_problem):
+    location = [config['postcode'], config['distributor']]
+    last_attempt = datetime.fromisoformat(snapshot['last_attempt'])
+    aged = now - last_attempt > timedelta(hours=25)
+    issues = list(snapshot.get('issues', []))
+    if runtime_problem:
+        issues.append(runtime_problem)
+    if aged:
+        issues.append('Catalogue is older than 25 hours; refresh it before ranking.')
+    offers = []
+    for row in snapshot['offers']:
+        summary = row['summary']
+        detail = snapshot['details'].get(summary['planId'], {}).get('detail')
+        checked = location_match({**summary, **(detail or {})}, *location, now=now)
+        if checked == 'excluded':
+            continue
+        flags = {**row, 'stale': row['stale'] or aged or bool(runtime_problem),
+                 'geography': 'match' if row['geography'] == checked == 'match' else 'review'}
+        offers.append(public_offer(snapshot, flags, config, include_detail=True))
+    return {**rank_import(offers, intervals), 'catalogue_last_attempt': last_attempt.isoformat(),
+            'catalogue_partial': bool(issues), 'catalogue_issues': issues}
+
+
+@callback
+def async_setup_import_actions(hass, runtime):
+    lock = asyncio.Lock()
+
+    async def handle(call):
+        if call.context.user_id is not None:
+            user = await hass.auth.async_get_user(call.context.user_id)
+            if user is None or not user.is_admin:
+                raise Unauthorized(user_id=call.context.user_id)
+        if call.data:
+            raise HomeAssistantError('This action does not accept parameters.')
+        if lock.locked():
+            raise HomeAssistantError('An import comparison is already running.')
+        async with lock:
+            active = runtime()
+            snapshot = active.snapshot
+            sensor = _sensor(hass, active.config)
+            if not snapshot:
+                raise HomeAssistantError('No cached offers yet. Wait for or refresh the catalogue.')
+            if not sensor:
+                raise HomeAssistantError('The configured grid import sensor no longer exists. Reconfigure the integration.')
+            now = dt_util.utcnow()
+            start, end = window(now)
+            try:
+                unit, rows = await get_instance(hass).async_add_executor_job(_read, hass, sensor, start, end)
+            except (KeyError, RuntimeError) as err:
+                _LOGGER.warning('Cannot read grid import Recorder statistics: %s', err)
+                raise HomeAssistantError('Cannot read grid import Recorder statistics.') from err
+            if not rows:
+                raise HomeAssistantError('No hourly cumulative grid import statistics are available yet.')
+            def replay():
+                intervals = hourly_import(rows, unit, start.timestamp(), end.timestamp())
+                if not intervals:
+                    raise Unsupported('No consecutive valid hourly grid import statistics.')
+                first, last = intervals[0][0], intervals[-1][0]
+                return {**_compare(snapshot, active.config, intervals, now, active.problem),
+                        'scope': 'grid_import_usage_only_gst_inclusive', 'statistic_id': sensor,
+                        'history': {'requested_start': start.isoformat(), 'requested_end_exclusive': end.isoformat(),
+                                    'first_hour': _iso(first), 'end_exclusive': _iso(last + HOUR),
+                                    'hours_priced': len(intervals), 'missing_hours_between': (last-first)//HOUR+1-len(intervals),
+                                    'import_kwh': str(sum((kwh for _, kwh in intervals), Decimal(0)))}}
+            try:
+                result = await hass.async_add_executor_job(replay)
+            except Unsupported as err:
+                raise HomeAssistantError(str(err)) from err
+            if runtime() is not active or _sensor(hass, active.config) != sensor:
+                raise HomeAssistantError('Supply configuration changed during comparison. Run it again.')
+            return result
+
+    hass.services.async_register(DOMAIN, 'rank_import_costs', handle, supports_response=SupportsResponse.ONLY)
