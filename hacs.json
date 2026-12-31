@@ -4,6 +4,7 @@
   "render_readme": true,
   "hide_default_branch": false,
   "filename": "vic_tariff_compare.zip",
+  "zip_release": true,
   "country": "AU",
   "homeassistant": "2026.11"
 }
