@@ -11,6 +11,12 @@ Compare publicly advertised Victorian residential electricity offers against the
 
 Grid sensors need Recorder hourly cumulative energy statistics (`sum` in Wh or kWh). Compatible sensors can be saved before history accumulates. The setup review describes the available hourly history; the net ranking further requires complete Melbourne calendar days.
 
+## Add the dashboard
+
+On Home Assistant 2026.5 or newer, go to **Settings → Dashboards → Add dashboard → Community dashboards → Victorian Tariff Compare**. Leave **Show in sidebar** enabled. The dashboard calculates when opened and has a **Recalculate ranking** button. No YAML package, helper, resource entry or custom card install is required. Comparison data requires an administrator.
+
+See the [dashboard guide](docs/community-dashboard.md) for startup and migration details. The [manual YAML dashboard](docs/net-ranking.md#install-the-native-dashboard) remains available.
+
 ## Run or inspect a comparison
 
 In **Developer Tools → Actions**, run one of these actions after the first catalogue load:
@@ -25,20 +31,11 @@ In **Developer Tools → Actions**, run one of these actions after the first cat
 
 The ranking and boundary download actions require an administrator when called by a user. The first catalogue sweep can take several minutes. Catalogue refresh also runs at startup and every 24 hours; repeated manual requests are coalesced and have a 60-second cooldown. The cache is scoped to the confirmed supply location. Failed feeds can retain previous offers marked stale, and expired offers are excluded. To page through the catalogue, pass `next_offset` back as `offset`; `limit` is capped at 100. Optional filters are `brand`, `plan_id` and `eligibility`; `include_detail: true` also returns the raw CDR plan detail.
 
-## Optional native ranking dashboard
-
-Follow the [dashboard installation guide](docs/net-ranking.md#install-the-native-dashboard). The two bundled files have different jobs:
-
-- [`ranking_package.yaml`](custom_components/vic_tariff_compare/dashboard/ranking_package.yaml) defines the recalculate button, trigger and results sensor. Include it as a **Home Assistant configuration package**.
-- [`ranking_dashboard.yaml`](custom_components/vic_tariff_compare/dashboard/ranking_dashboard.yaml) defines the **Lovelace dashboard view**. It does not go in the packages directory.
-
-The dashboard displays the top 10 scored offers and a cost breakdown, dates, usage coverage and exclusions. All results are available from `rank_net_costs`. There are no external frontend cards to install.
-
 ## What gets priced
 
 - Net ranking uses up to 12 months of **complete Melbourne billing days**, including daylight-saving transitions. If export is enabled, both grid sensors must cover every hour included in a day. Missing data is never zero. No results are annualised.
 - Supports flat and hourly-aligned residential import rates, standard daily supply charges, and unambiguous current retailer flat or hourly-aligned feed-in rates. Import and supply include GST. Feed-in credits use the published rate without a GST uplift for ordinary residential exporters not registered for GST.
-- Fees, metering charges, discounts, incentives and concessions are excluded. Stale, geographically unresolved and unsupported offers are not ranked. Examples include demand charges, banded supply, tiers or caps that cannot be modelled, public-holiday or sub-hour windows, and ambiguous feed-in rates. The cheapest listed offer is only the cheapest among the offers priced with known checks met or no restrictions reported.
+- Fees, metering charges, discounts, incentives and concessions are excluded. Stale, geographically unresolved and unsupported offers are not ranked. Examples include demand charges, banded supply, tiers or caps that cannot be modelled, public-holiday or sub-hour windows, and ambiguous feed-in rates. Offers needing eligibility confirmation are priced in a separate group, not treated as confirmed matches.
 
 ## Location, offer coverage and privacy
 
@@ -50,11 +47,12 @@ Offer discovery uses the public CDR Register Brands Summary v2 `productBaseUri` 
 
 ## Development
 
-GitHub Actions runs the offline unit suite on pushes to `main` and `net-cost-dashboard` and on pull requests. HACS validation and Hassfest are separate workflows. Run the same suite from the repository root using Python 3.14:
+GitHub Actions runs the offline tests on `main`, the feature branch and pull requests. HACS validation and Hassfest are separate workflows. Run the suites from the repository root using Python 3.14 and Node.js:
 
 ```bash
 python -m pip install -r requirements-test.txt
 python -m unittest discover -s tests -v
+node --test tests/community_dashboard.test.cjs
 ```
 
-The unit suite covers catalogue and eligibility handling, boundary downloads with mocked HTTP, tariff calculation, and dashboard YAML/Jinja rendering. It does not replace a live test inside Home Assistant.
+The offline tests do not replace a live test inside Home Assistant.

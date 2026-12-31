@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - main
-      - net-cost-dashboard
   pull_request:
   workflow_dispatch:
 
@@ -31,3 +30,6 @@ jobs:
 
       - name: Run standalone unittest suite
         run: python -m unittest discover -s tests -v
+
+      - name: Run community dashboard tests
+        run: node --test tests/community_dashboard.test.cjs

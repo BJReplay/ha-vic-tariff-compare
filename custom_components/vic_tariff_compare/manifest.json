@@ -1,6 +1,10 @@
 {
   "domain": "vic_tariff_compare",
   "name": "Victorian Tariff Compare",
+  "after_dependencies": [
+    "frontend",
+    "lovelace"
+  ],
   "categories": [
     "energy.solar_batteries"
   ],
@@ -13,7 +17,7 @@
   ],
   "documentation": "https://www.aer.gov.au/energy-product-reference-data",
   "iot_class": "cloud_polling",
-  "issue_tracker": "https://github.com/BJReplay/ha-vic-tariff-compare/issues",
+  "issue_tracker": "https://ha-vic-tariff-compare/BJReplay/ha-vic-tariff-compare/issues",
   "integration_type": "service",
-  "version": "0.2.0"
+  "version": "0.2.1"
 }
