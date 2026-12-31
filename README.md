@@ -1,10 +1,12 @@
 # Victorian Tariff Compare
 
-Compare publicly advertised Victorian residential electricity offers against the grid import and export already recorded in Home Assistant. The integration fetches and filters the offers, estimates usage and supply charges less feed-in credits, and ranks the offers it can price. This is a replay of **today’s advertised rates**, not a recreation of historical bills or a recommendation that a retailer will accept your application.
+Compare publicly advertised Victorian residential electricity offers against the grid import and export already recorded in Home Assistant. The integration fetches and filters the offers, estimates usage and supply charges less feed-in credits, and ranks the offers it can price. This is a replay of **today’s advertised rates**, not a recreation of historical bills or a recommendation that a retailer will accept your application.  It attempts to do a little bit of what [Victorian Energy Compare](https://compare.energy.vic.gov.au/) does, but with the data you have in Home Assistant, and with the view that it will get smarter as the community provides feedback via the discussions on this repo.
+
+Hit the star button if you like it.
 
 
 [![Marketplace](https://img.shields.io/badge/HACS-custom-blue.svg?style=for-the-badge&logo=homeassistant&logoColor=white&color=0A84FF)](https://hacs.xyz/docs/marketplace/)
-![Australia region](https://img.shields.io/badge/Region-Australia-0A84FF?style=for-the-badge)
+[![Victoria region](https://img.shields.io/badge/Region-Victoria-0A84FF?style=for-the-badge)](https://compare.energy.vic.gov.au/)
 ![Cloud polling](https://img.shields.io/badge/IoT%20Class-cloud_polling-1f6feb?style=for-the-badge)
 [![GitHub Release](https://img.shields.io/github/v/release/BJReplay/ha-vic-tariff-compare?style=for-the-badge)](https://github.com/BJReplay/ha-vic-tariff-compare/releases/latest)
 [![hacs_downloads](https://img.shields.io/github/downloads/BJReplay/ha-vic-tariff-compare/latest/total?style=for-the-badge)](https://github.com/BJReplay/ha-vic-tariff-compare/releases/latest)
