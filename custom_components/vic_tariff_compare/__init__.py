@@ -15,6 +15,7 @@ from homeassistant.helpers.storage import Store
 from .boundary_actions import async_setup_boundary_actions
 from .catalogue import Client, public_offer, refresh
 from .const import DOMAIN
+from .dashboard_strategy import async_register_dashboard, async_remove_dashboard_resource
 from .eligibility import location_match
 from .import_actions import async_setup_import_actions
 
@@ -135,6 +136,7 @@ async def async_setup_entry(hass, entry):
 
     entry.async_on_unload(async_track_time_interval(hass, daily, timedelta(days=1)))
     runtime.start()
+    await async_register_dashboard(hass)
     return True
 
 
@@ -149,3 +151,5 @@ async def async_unload_entry(hass, entry):
 
 async def async_remove_entry(hass, entry):
     await Store(hass, 1, f"{DOMAIN}.{entry.entry_id}").async_remove()
+    if not any(other.entry_id != entry.entry_id for other in hass.config_entries.async_entries(DOMAIN)):
+        await async_remove_dashboard_resource(hass)
