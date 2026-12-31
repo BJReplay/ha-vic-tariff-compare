@@ -71,7 +71,19 @@ test('opens with a fresh ranking, renders breakdown and does not recalculate on 
   const card = cardFor(registry, admin, callWS);
   await settle();
   assert.match(card.shadowRoot.text, /Eligibility not confirmed/);
-  assert.match(card.shadowRoot.text, /<Offer> 2\.98 1\.73 0\.00 4\.71/);
+  assert.match(card.shadowRoot.text, /12\.0 kWh imported .* 3\.0 kWh exported/);
+  const section = card.shadowRoot.children[1].children.find(node =>
+    node.tag === 'section' && node.children[0].textContent === 'Eligibility not confirmed');
+  const table = section.children.find(node => node.className === 'scroll').children[0];
+  const [row] = table.children.find(node => node.tag === 'tbody').children;
+  const [rank, offer, ...costs] = row.children;
+  assert.equal(rank.textContent, '1');
+  const [details] = offer.children;
+  assert.equal(details.tag, 'details');
+  assert.equal(details.children[0].tag, 'summary');
+  assert.equal(details.children[0].textContent, 'Retailer: <Offer>');
+  assert.match(details.text, /No link published/);
+  assert.deepEqual(Array.from(costs, cell => cell.textContent), ['2.98', '1.73', '0.00', '4.71']);
   card.hass = {user: admin, callWS};
   assert.equal(calls, 1);
 });
