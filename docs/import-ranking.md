@@ -1,4 +1,6 @@
-# Compare grid import usage charges
+# Import-only tariff ranking
+
+Use this action if you want to compare **only the charges for purchased electricity** or do not yet have enough overlapping history for the [net comparison and dashboard](net-ranking.md). It does not require export data and is not the dashboard’s data source.
 
 After the catalogue has loaded, run as an administrator in **Developer Tools → Actions**:
 
@@ -6,8 +8,6 @@ After the catalogue has loaded, run as an administrator in **Developer Tools →
 action: vic_tariff_compare.rank_import_costs
 ```
 
-The response ranks confirmed local offers with no known eligibility issue in `ranked`, puts offers needing eligibility confirmation in `eligibility_review`, and explains why other offers are in `not_scored`. It flags an incomplete catalogue and will not score stale offers. `history` gives the interval, import kWh and usable/missing hourly buckets. No energy history is sent outside Home Assistant.
+`ranked` contains current local offers with no known eligibility issue. `eligibility_review` holds separately priced offers that need confirmation. `not_scored` includes a reason for each candidate the engine could not price. Use the response’s history and catalogue fields to check usable hours, internal gaps, and catalogue freshness before comparing amounts.
 
-This compares **today's advertised import usage price applied to recorded usage**, with GST added to the CDR unit price. It is not a historical bill or a whole-plan cost. It excludes supply charges, metering fees, incentives, discounts, and feed-in credits. It does not use export, battery or EV sensor readings. The lookback is up to 12 calendar months, ending at the latest complete UTC hour. The integrator uses Recorder's cumulative sums, not raw meter states; it omits missing or decreasing intervals rather than assuming zero or bridging gaps. Every scored plan sees the same intervals.
-
-The initial model supports single-rate and hourly-aligned time-of-use plans, including zero-price periods, annual recurring non-overlapping seasons, overnight day masks, and explicitly declared Melbourne local time or fixed AEST/UTC offsets. Unclear, public-holiday, demand, stepped, quota, controlled-load and flexible tariffs are not scored. Multiple simultaneous seasonal periods (including separately itemised charge components) are not yet supported. Retailer terms and advertised prices can change; check the offer before switching.
+The action applies today’s advertised GST-inclusive import usage prices to up to 12 months of hourly Recorder sums from the configured grid import sensor. Every scored offer sees the same usable hours. It omits missing/decreasing intervals rather than assuming zero or bridging gaps. It supports single-rate and hourly-aligned time-of-use rates, including free windows, recurring non-overlapping seasons, overnight day masks, and declared Melbourne local time or fixed offsets. Ambiguous schedules, public-holiday-specific, demand, stepped, quota, controlled-load and flexible tariffs are not scored. Supply charges, export credits, fees and discounts are not part of this result. The results are not historical bills or annualised estimates.
