@@ -12,6 +12,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.storage import Store
 
+from .boundary_actions import async_setup_boundary_actions
 from .catalogue import Client, public_offer, refresh
 from .const import DOMAIN
 from .eligibility import location_match
@@ -75,7 +76,7 @@ class CatalogueRuntime:
             row = {**item, "stale": item["stale"] or old or bool(self.problem)}
             if row["geography"] == "match" and not row["stale"]:
                 if brand := summary.get("brandName") or summary.get("brand"):
-                    matching_brands.add(str(brand))
+                    matching_brands.add(brand)
             if data.get("brand") and data["brand"] != summary.get("brand"):
                 continue
             if data.get("plan_id") and data["plan_id"] != summary.get("planId"):
@@ -94,6 +95,8 @@ class CatalogueRuntime:
 
 
 async def async_setup(hass, config):
+    async_setup_boundary_actions(hass)
+
     def runtime():
         for entry in hass.config_entries.async_entries(DOMAIN):
             current = getattr(entry, "runtime_data", None)
@@ -112,8 +115,8 @@ async def async_setup(hass, config):
                                  schema=vol.Schema({}), supports_response=SupportsResponse.OPTIONAL)
     hass.services.async_register(DOMAIN, "get_catalogue", handle_get, supports_response=SupportsResponse.ONLY,
                                  schema=vol.Schema({
-        vol.Optional("offset", default=0): vol.All(vol.Coerce(int), vol.Range(min=0)),
-        vol.Optional("limit", default=25): vol.All(vol.Coerce(int), vol.Range(min=1, max=100)),
+        vol.Optional("offset", default=0): vol.All(int, vol.Range(min=0)),
+        vol.Optional("limit", default=25): vol.All(int, vol.Range(min=1, max=100)),
         vol.Optional("brand"): str, vol.Optional("plan_id"): str,
         vol.Optional("eligibility"): vol.In(["no_restrictions_reported", "known_checks_met", "needs_review", "not_eligible"]),
         vol.Optional("include_detail", default=False): bool,

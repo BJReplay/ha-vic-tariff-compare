@@ -40,3 +40,6 @@ get_catalogue:
       name: Include full plan details
       selector:
         boolean:
+download_distributor_boundaries:
+  name: Download Victorian distributor boundaries
+  description: Download statewide distributor polygons and suggest a distributor from the Home Assistant location. Does not change your configured distributor or send your home coordinates.

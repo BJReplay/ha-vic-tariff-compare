@@ -1,6 +1,12 @@
 {
   "domain": "vic_tariff_compare",
   "name": "Victorian Tariff Compare",
+  "categories": [
+    "energy.solar_batteries"
+  ],
+  "codeowners": [
+    "@BJReplay"
+  ],
   "config_flow": true,
   "dependencies": [
     "recorder"

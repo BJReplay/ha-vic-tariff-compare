@@ -1,0 +1,10 @@
+{
+  "name": "Victorian Tariff Compare",
+  "persistent_directory": "data",
+  "render_readme": true,
+  "hide_default_branch": false,
+  "zip_release": true,
+  "filename": "vic_tariff_compare.zip",
+  "country": "AU",
+  "homeassistant": "2026.11"
+}
