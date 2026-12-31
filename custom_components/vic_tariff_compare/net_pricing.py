@@ -97,9 +97,11 @@ def feed_in_credit(detail, exported, as_of):
         windows = block.get('timeVariations') if isinstance(block, dict) else None
         if not isinstance(windows, list) or not windows or not all(isinstance(w, dict) for w in windows):
             raise Unsupported('Malformed feed-in time windows')
-        converted.append({'rates': block.get('rates'), 'timeOfUse': [
-            {'startTime': '00:00', 'endTime': '24:00', **w} for w in windows,
-        ]})
+        schedule = [
+            {'startTime': '00:00', 'endTime': '24:00', **window}
+            for window in windows
+        ]
+        converted.append({'rates': block.get('rates'), 'timeOfUse': schedule})
     prices = _windows({'timeOfUseRates': converted}, contract.get('timeZone'))
     return sum((kwh * (_hour_price(prices, datetime.fromtimestamp(h, timezone.utc)) / GST)
                 for h, kwh in exported if kwh), ZERO)

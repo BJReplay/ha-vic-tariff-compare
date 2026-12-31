@@ -32,21 +32,22 @@ template:
           catalogue_partial: "{{ ranking_response.get('catalogue_partial', false) }}"
           counts: >-
             {{ {'ranked': ranking_response.get('ranked', []) | count, 'review': ranking_response.get('eligibility_review', []) | count, 'skipped': ranking_response.get('not_scored', []) | count} }}
+          # These templates must emit only the list literal, without folded whitespace.
           ranked: >-
-            {% set out = namespace(rows=[]) %}
-            {% for p in ranking_response.get('ranked', [])[:10] %}
-              {% set out.rows = out.rows + [dict(rank=p.rank, planId=p.planId, brand=p.brand, brandName=p.brandName, displayName=p.displayName, import_cost_aud=p.import_cost_aud, supply_cost_aud=p.supply_cost_aud, feed_in_credit_aud=p.feed_in_credit_aud, net_cost_aud=p.net_cost_aud)] %}
-            {% endfor %}
-            {{ out.rows }}
+            {%- set out = namespace(rows=[]) -%}
+            {%- for p in ranking_response.get('ranked', [])[:10] -%}
+              {%- set out.rows = out.rows + [dict(rank=p.rank, planId=p.planId, brand=p.brand, brandName=p.brandName, displayName=p.displayName, import_cost_aud=p.import_cost_aud, supply_cost_aud=p.supply_cost_aud, feed_in_credit_aud=p.feed_in_credit_aud, net_cost_aud=p.net_cost_aud)] -%}
+            {%- endfor -%}
+            {{- out.rows -}}
           review: >-
-            {% set out = namespace(rows=[]) %}
-            {% for p in ranking_response.get('eligibility_review', [])[:5] %}
-              {% set out.rows = out.rows + [dict(planId=p.planId, brand=p.brand, brandName=p.brandName, displayName=p.displayName, net_cost_aud=p.net_cost_aud)] %}
-            {% endfor %}
-            {{ out.rows }}
+            {%- set out = namespace(rows=[]) -%}
+            {%- for p in ranking_response.get('eligibility_review', [])[:5] -%}
+              {%- set out.rows = out.rows + [dict(planId=p.planId, brand=p.brand, brandName=p.brandName, displayName=p.displayName, net_cost_aud=p.net_cost_aud)] -%}
+            {%- endfor -%}
+            {{- out.rows -}}
           skipped: >-
-            {% set out = namespace(rows=[]) %}
-            {% for p in ranking_response.get('not_scored', [])[:5] %}
-              {% set out.rows = out.rows + [dict(planId=p.planId, brand=p.brand, brandName=p.brandName, displayName=p.displayName, reason=p.reason)] %}
-            {% endfor %}
-            {{ out.rows }}
+            {%- set out = namespace(rows=[]) -%}
+            {%- for p in ranking_response.get('not_scored', [])[:5] -%}
+              {%- set out.rows = out.rows + [dict(planId=p.planId, brand=p.brand, brandName=p.brandName, displayName=p.displayName, reason=p.reason)] -%}
+            {%- endfor -%}
+            {{- out.rows -}}
