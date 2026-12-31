@@ -1,0 +1,12 @@
+{
+  "domain": "vic_tariff_compare",
+  "name": "Victorian Tariff Compare",
+  "config_flow": true,
+  "dependencies": [
+    "recorder"
+  ],
+  "documentation": "https://www.aer.gov.au/energy-product-reference-data",
+  "iot_class": "cloud_polling",
+  "integration_type": "service",
+  "version": "0.2.0"
+}

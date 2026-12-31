@@ -1,0 +1,42 @@
+refresh_catalogue:
+  name: Refresh electricity offers
+  description: Start a background catalogue refresh. Concurrent or repeated requests are ignored.
+get_catalogue:
+  name: Get electricity offers
+  description: Return a page of locally matched offers and eligibility checks.
+  fields:
+    offset:
+      name: Offset
+      description: Use next_offset from the previous response.
+      selector:
+        number:
+          min: 0
+          mode: box
+    limit:
+      name: Page size
+      selector:
+        number:
+          min: 1
+          max: 100
+          mode: box
+    brand:
+      name: CDR brand code
+      selector:
+        text:
+    plan_id:
+      name: CDR plan ID
+      selector:
+        text:
+    eligibility:
+      name: Eligibility status
+      selector:
+        select:
+          options:
+            - no_restrictions_reported
+            - known_checks_met
+            - needs_review
+            - not_eligible
+    include_detail:
+      name: Include full plan details
+      selector:
+        boolean:

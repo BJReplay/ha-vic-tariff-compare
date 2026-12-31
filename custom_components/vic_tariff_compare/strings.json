@@ -1,0 +1,67 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Confirm supply location",
+        "description": "Check these values against your electricity bill. Choose the distributor, not your retailer. No home coordinates are sent to an external service.",
+        "data": {
+          "postcode": "Postcode",
+          "distributor": "Electricity distributor"
+        }
+      },
+      "sensors": {
+        "title": "Choose grid energy sensors",
+        "description": "Use cumulative grid energy in Wh or kWh, not instantaneous power or total household consumption.",
+        "data": {
+          "grid_import": "Grid import energy",
+          "export_mode": "Grid export source"
+        }
+      },
+      "export": {
+        "title": "Choose grid export sensor",
+        "description": "Select cumulative electricity exported to the grid, not total solar production.",
+        "data": {
+          "grid_export": "Grid export energy"
+        }
+      },
+      "equipment": {
+        "title": "Battery and EV ownership",
+        "description": "An owned battery or EV can be declared without sensors. This does not verify retailer eligibility.",
+        "data": {
+          "has_battery": "Do you have a home battery?",
+          "has_ev": "Do you have an electric vehicle?"
+        }
+      },
+      "equipment_sensors": {
+        "title": "Choose optional equipment sensors",
+        "description": "Leave any unavailable sensor blank. Battery energy means cumulative charge or discharge throughput, not state of charge or stored capacity. Battery power can be signed; do not assume its polarity. Select charger-side energy and power, not vehicle state of charge.",
+        "data": {
+          "battery_charge_energy": "Battery charge energy",
+          "battery_discharge_energy": "Battery discharge energy",
+          "battery_power": "Battery power",
+          "ev_charger_energy": "EV charger energy",
+          "ev_charger_power": "EV charger power"
+        }
+      },
+      "review": {
+        "title": "Review comparison setup",
+        "description": "{postcode} · {distributor}\n\nGrid import: {grid_import}\nGrid export: {grid_export}\nBattery: {battery} · EV: {ev}\nEquipment sensors: {equipment_sensors}\nEquipment sensors without usable hourly history: {waiting}\n\nHourly grid coverage: {history}\n\nThe comparison applies currently advertised rates to recorded use, not historical rates. Equipment readings are not added to grid use. The catalogue refresh starts after saving. This release does not calculate or rank plan costs.",
+        "data": {
+          "review_action": "Next action"
+        }
+      }
+    },
+    "error": {
+      "invalid_postcode": "Enter a four-digit postcode for your Victorian supply address.",
+      "invalid_sensor": "Select an existing sensor.",
+      "invalid_energy": "Use a cumulative Wh or kWh sensor with compatible Recorder statistics.",
+      "invalid_power": "Use a W or kW measurement sensor with compatible Recorder statistics.",
+      "duplicate_sensor": "Choose a different sensor for this role.",
+      "recorder_unavailable": "Recorder statistics could not be read. Try again."
+    },
+    "abort": {
+      "already_configured": "This Home Assistant instance already has a comparison setup. Use Reconfigure to edit it.",
+      "reconfigure_successful": "The comparison configuration was updated."
+    }
+  }
+}
