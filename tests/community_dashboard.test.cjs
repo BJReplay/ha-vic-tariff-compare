@@ -6,6 +6,8 @@ const vm = require('node:vm');
 
 const script = fs.readFileSync(path.join(__dirname, '..', 'custom_components',
   'vic_tariff_compare', 'dashboard', 'community-dashboard.js'), 'utf8');
+// Distinct module loads have distinct lexical scopes, even in the same window.
+const moduleBody = new vm.Script(`(() => {\n${script}\n})();`);
 
 class Element {
   constructor(tag) { this.tag = tag; this.children = []; this.textContent = ''; }
@@ -24,7 +26,7 @@ function setup() {
     document: {createElement: tag => new Element(tag)},
     customElements: {get: tag => registry.get(tag), define: (tag, ctor) => registry.set(tag, ctor)},
     setInterval: () => 1, clearInterval: () => {}});
-  vm.runInContext(script, sandbox);
+  moduleBody.runInContext(sandbox);
   return {window, registry, sandbox};
 }
 
@@ -40,7 +42,7 @@ function cardFor(registry, user, callWS) {
 
 test('strategy is selectable and points at a bundled card', async () => {
   const {window, registry, sandbox} = setup();
-  vm.runInContext(script, sandbox);
+  moduleBody.runInContext(sandbox);
   assert.equal(window.customStrategies.length, 1);
   assert.equal(window.customStrategies[0].strategyType, 'dashboard');
   const strategy = registry.get('ll-strategy-dashboard-vic-tariff-compare');
