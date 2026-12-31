@@ -43,3 +43,6 @@ get_catalogue:
 download_distributor_boundaries:
   name: Download Victorian distributor boundaries
   description: Download statewide distributor polygons and suggest a distributor from the Home Assistant location. Does not change your configured distributor or send your home coordinates.
+rank_import_costs:
+  name: Rank electricity offers by import cost
+  description: Apply currently advertised usage rates to recorded grid imports. Excludes supply charges, feed-in credits, discounts, and other fees.
