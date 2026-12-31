@@ -14,6 +14,8 @@ template:
       - trigger: time
         at: '07:15:00'
     actions:
+      - variables:
+          ranking_response: {}
       - action: vic_tariff_compare.rank_net_costs
         response_variable: ranking_response
         continue_on_error: true
@@ -21,18 +23,30 @@ template:
       - name: Victorian tariff ranking
         unique_id: vic_tariff_compare_dashboard_ranking
         default_entity_id: sensor.vic_tariff_compare_ranking
-        state: "{{ (ranking_response | default({})).get('computed_at', 'refresh_failed') }}"
+        state: "{{ ranking_response.get('computed_at', 'refresh_failed') }}"
         attributes:
-          history: "{{ (ranking_response | default({})).get('history', {}) }}"
-          postcode: "{{ (ranking_response | default({})).get('postcode', none) }}"
-          distributor: "{{ (ranking_response | default({})).get('distributor', none) }}"
-          catalogue_last_attempt: "{{ (ranking_response | default({})).get('catalogue_last_attempt', none) }}"
-          catalogue_partial: "{{ (ranking_response | default({})).get('catalogue_partial', false) }}"
+          history: "{{ ranking_response.get('history', {}) }}"
+          postcode: "{{ ranking_response.get('postcode', none) }}"
+          distributor: "{{ ranking_response.get('distributor', none) }}"
+          catalogue_last_attempt: "{{ ranking_response.get('catalogue_last_attempt', none) }}"
+          catalogue_partial: "{{ ranking_response.get('catalogue_partial', false) }}"
           counts: >-
-            {% set r = ranking_response | default({}) %}
-            {{ {'ranked': r.get('ranked', []) | count, 'review': r.get('eligibility_review', []) | count, 'skipped': r.get('not_scored', []) | count} }}
+            {{ {'ranked': ranking_response.get('ranked', []) | count, 'review': ranking_response.get('eligibility_review', []) | count, 'skipped': ranking_response.get('not_scored', []) | count} }}
           ranked: >-
-            {{ (ranking_response | default({})).get('ranked', [])[:10] | map(attribute='planId') | list
-               if false else (ranking_response | default({})).get('ranked', [])[:10] }}
-          review: "{{ (ranking_response | default({})).get('eligibility_review', [])[:5] }}"
-          skipped: "{{ (ranking_response | default({})).get('not_scored', [])[:5] }}"
+            {% set out = namespace(rows=[]) %}
+            {% for p in ranking_response.get('ranked', [])[:10] %}
+              {% set out.rows = out.rows + [dict(rank=p.rank, planId=p.planId, brand=p.brand, brandName=p.brandName, displayName=p.displayName, import_cost_aud=p.import_cost_aud, supply_cost_aud=p.supply_cost_aud, feed_in_credit_aud=p.feed_in_credit_aud, net_cost_aud=p.net_cost_aud)] %}
+            {% endfor %}
+            {{ out.rows }}
+          review: >-
+            {% set out = namespace(rows=[]) %}
+            {% for p in ranking_response.get('eligibility_review', [])[:5] %}
+              {% set out.rows = out.rows + [dict(planId=p.planId, brand=p.brand, brandName=p.brandName, displayName=p.displayName, net_cost_aud=p.net_cost_aud)] %}
+            {% endfor %}
+            {{ out.rows }}
+          skipped: >-
+            {% set out = namespace(rows=[]) %}
+            {% for p in ranking_response.get('not_scored', [])[:5] %}
+              {% set out.rows = out.rows + [dict(planId=p.planId, brand=p.brand, brandName=p.brandName, displayName=p.displayName, reason=p.reason)] %}
+            {% endfor %}
+            {{ out.rows }}
