@@ -1,0 +1,53 @@
+# Include as a Home Assistant package. See docs/net-ranking.md.
+input_button:
+  vic_tariff_compare_refresh_ranking:
+    name: Refresh tariff ranking
+    icon: mdi:refresh
+
+template:
+  - triggers:
+      - trigger: state
+        entity_id: input_button.vic_tariff_compare_refresh_ranking
+        not_to:
+          - unknown
+          - unavailable
+      - trigger: time
+        at: '07:15:00'
+    actions:
+      - variables:
+          ranking_response: {}
+      - action: vic_tariff_compare.rank_net_costs
+        response_variable: ranking_response
+        continue_on_error: true
+    sensor:
+      - name: Victorian tariff ranking
+        unique_id: vic_tariff_compare_dashboard_ranking
+        default_entity_id: sensor.vic_tariff_compare_ranking
+        state: "{{ ranking_response.get('computed_at', 'refresh_failed') }}"
+        attributes:
+          history: "{{ ranking_response.get('history', {}) }}"
+          postcode: "{{ ranking_response.get('postcode', none) }}"
+          distributor: "{{ ranking_response.get('distributor', none) }}"
+          catalogue_last_attempt: "{{ ranking_response.get('catalogue_last_attempt', none) }}"
+          catalogue_partial: "{{ ranking_response.get('catalogue_partial', false) }}"
+          counts: >-
+            {{ {'ranked': ranking_response.get('ranked', []) | count, 'review': ranking_response.get('eligibility_review', []) | count, 'skipped': ranking_response.get('not_scored', []) | count} }}
+          # These templates must emit only the list literal, without folded whitespace.
+          ranked: >-
+            {%- set out = namespace(rows=[]) -%}
+            {%- for p in ranking_response.get('ranked', [])[:10] -%}
+              {%- set out.rows = out.rows + [dict(rank=p.rank, planId=p.planId, brand=p.brand, brandName=p.brandName, displayName=p.displayName, import_cost_aud=p.import_cost_aud, supply_cost_aud=p.supply_cost_aud, feed_in_credit_aud=p.feed_in_credit_aud, net_cost_aud=p.net_cost_aud)] -%}
+            {%- endfor -%}
+            {{- out.rows -}}
+          review: >-
+            {%- set out = namespace(rows=[]) -%}
+            {%- for p in ranking_response.get('eligibility_review', [])[:5] -%}
+              {%- set out.rows = out.rows + [dict(planId=p.planId, brand=p.brand, brandName=p.brandName, displayName=p.displayName, net_cost_aud=p.net_cost_aud)] -%}
+            {%- endfor -%}
+            {{- out.rows -}}
+          skipped: >-
+            {%- set out = namespace(rows=[]) -%}
+            {%- for p in ranking_response.get('not_scored', [])[:5] -%}
+              {%- set out.rows = out.rows + [dict(planId=p.planId, brand=p.brand, brandName=p.brandName, displayName=p.displayName, reason=p.reason)] -%}
+            {%- endfor -%}
+            {{- out.rows -}}
