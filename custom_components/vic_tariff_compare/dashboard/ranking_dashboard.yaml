@@ -38,34 +38,55 @@ views:
           Calculated {{ as_local(as_datetime(status)).strftime('%d %b %Y %H:%M') }}. Recalculate after changing the supply location or grid sensors. Uses current rates, not historic bills.
           {% endif %}
       - type: markdown
-        title: Cheapest among scored offers
+        title: Priced offers by eligibility status
         entity_id: sensor.vic_tariff_compare_ranking
         content: |-
           {% set entity = 'sensor.vic_tariff_compare_ranking' %}
-          {% set rows = state_attr(entity, 'ranked') or [] %}
+          {% set status = states(entity) %}
+          {% set ranked = state_attr(entity, 'ranked') or [] %}
+          {% set review = state_attr(entity, 'review') or [] %}
           {% set counts = state_attr(entity, 'counts') or {} %}
-          {% if rows %}
-          Top {{ rows | count }} of {{ counts.ranked }}. **AUD**, usage and supply incl. GST. No other fees or discounts.
-
-          <table><thead><tr><th>#</th><th>Offer</th><th>Import</th><th>Supply</th><th>Credit</th><th>Net</th></tr></thead><tbody>{% for p in rows %}<tr><td>{{ p.rank }}</td><td>{{ (p.brandName or p.brand or '') | e }}: {{ (p.displayName or p.planId) | e }}</td><td>{{ p.import_cost_aud }}</td><td>{{ p.supply_cost_aud }}</td><td>{{ p.feed_in_credit_aud }}</td><td><strong>{{ p.net_cost_aud }}</strong></td></tr>{% endfor %}</tbody></table>
-          {% else %}
+          {% macro cost_table(rows) -%}
+          <table><thead><tr><th>#</th><th>Offer</th><th>Import</th><th>Supply</th><th>Credit</th><th>Net</th></tr></thead><tbody>{% for p in rows %}<tr><td>{{ loop.index }}</td><td>{{ (p.brandName or p.brand or '') | e }}: {{ (p.displayName or p.planId) | e }}</td><td>{{ p.import_cost_aud }}</td><td>{{ p.supply_cost_aud }}</td><td>{{ p.feed_in_credit_aud }}</td><td><strong>{{ p.net_cost_aud }}</strong></td></tr>{% endfor %}</tbody></table>
+          {%- endmacro %}
+          {% if status in ['refresh_failed', 'unknown', 'unavailable'] or not (ranked or review) %}
           No offers ranked. See the coverage and exclusions.
+          {% else %}
+          **AUD**, usage and supply incl. GST. No other fees or discounts.
+
+          {% if ranked %}
+          **Known eligibility checks met**
+
+          Top {{ ranked | count }} of {{ counts.get('ranked', ranked | count) }}. This is not retailer approval.
+
+          {{ cost_table(ranked) }}
+          {% else %}
+          No priced offers passed all known eligibility checks. Offers below were priced but still need review.
+          {% endif %}
+
+          {% if review %}
+          **Eligibility not confirmed**
+
+          Top {{ review | count }} of {{ counts.get('review', review | count) }} priced offers needing review. Check the retailer's conditions and actual rates before switching. Published estimates are not a guarantee of wholesale or variable costs.
+
+          {{ cost_table(review) }}
+          {% endif %}
           {% endif %}
       - type: markdown
         title: Review and exclusions
         entity_id: sensor.vic_tariff_compare_ranking
         content: |-
           {% set entity = 'sensor.vic_tariff_compare_ranking' %}
-          {% set review = state_attr(entity, 'review') or [] %}
           {% set skipped = state_attr(entity, 'skipped') or [] %}
           {% set counts = state_attr(entity, 'counts') or {} %}
-          **Eligibility review:** {{ counts.get('review', 0) }} · **Not scored:** {{ counts.get('skipped', 0) }}
+          **Priced, eligibility needs review:** {{ counts.get('review', 0) }} · **Not scored:** {{ counts.get('skipped', 0) }}
 
-          {% for p in review %}
-          <div>{{ (p.brandName or p.brand or '') | e }}: {{ (p.displayName or p.planId) | e }} (AUD {{ p.net_cost_aud }}, eligibility not confirmed)</div>
-          {% endfor %}
+          {% if skipped %}
+          Showing {{ skipped | count }} examples of offers not scored:
+
           {% for p in skipped %}
           <div>{{ (p.brandName or p.brand or '') | e }}: {{ (p.displayName or p.planId) | e }}: {{ p.reason | e }}</div>
           {% endfor %}
+          {% endif %}
 
           For all results and reasons, run `vic_tariff_compare.rank_net_costs` in Developer Tools.
