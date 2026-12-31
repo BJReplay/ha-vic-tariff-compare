@@ -42,7 +42,7 @@ template:
           review: >-
             {%- set out = namespace(rows=[]) -%}
             {%- for p in ranking_response.get('eligibility_review', [])[:5] -%}
-              {%- set out.rows = out.rows + [dict(planId=p.planId, brand=p.brand, brandName=p.brandName, displayName=p.displayName, net_cost_aud=p.net_cost_aud)] -%}
+              {%- set out.rows = out.rows + [dict(planId=p.planId, brand=p.brand, brandName=p.brandName, displayName=p.displayName, import_cost_aud=p.import_cost_aud, supply_cost_aud=p.supply_cost_aud, feed_in_credit_aud=p.feed_in_credit_aud, net_cost_aud=p.net_cost_aud)] -%}
             {%- endfor -%}
             {{- out.rows -}}
           skipped: >-
