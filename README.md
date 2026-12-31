@@ -3,7 +3,7 @@
 Compare publicly advertised Victorian residential electricity offers against the grid import and export already recorded in Home Assistant. The integration fetches and filters the offers, estimates usage and supply charges less feed-in credits, and ranks the offers it can price. This is a replay of **today’s advertised rates**, not a recreation of historical bills or a recommendation that a retailer will accept your application.
 
 
-[![Marketplace](https://img.shields.io/badge/HACS-Default-orange.svg?style=for-the-badge&logo=homeassistant&logoColor=white)](https://hacs.xyz/docs/marketplace/)
+[![Marketplace](https://img.shields.io/badge/HACS-custom-blue.svg?style=for-the-badge&logo=homeassistant&logoColor=white&color=0A84FF)](https://hacs.xyz/docs/marketplace/)
 ![Australia region](https://img.shields.io/badge/Region-Australia-0A84FF?style=for-the-badge)
 ![Cloud polling](https://img.shields.io/badge/IoT%20Class-cloud_polling-1f6feb?style=for-the-badge)
 [![GitHub Release](https://img.shields.io/github/v/release/BJReplay/ha-vic-tariff-compare?style=for-the-badge)](https://github.com/BJReplay/ha-vic-tariff-compare/releases/latest)
