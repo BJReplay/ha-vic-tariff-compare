@@ -10,8 +10,9 @@ from tempfile import NamedTemporaryFile
 from aiohttp import ClientTimeout
 
 SOURCE = (
-    "https://<scrubbed-url-domain>/gis/rest/services/"
-    "electricity_infrastructure/MapServer/9/query"
+    "https://"
+    "spatial.planning.vic.gov.au"
+    "/gis/rest/services/electricity_infrastructure/MapServer/9/query"
 )
 FIELD = "ENERGY_DISTRIBUTOR"
 NETWORKS = {"AUSNET", "CITIPOWER", "JEMENA", "POWERCOR", "UNITED ENERGY"}
