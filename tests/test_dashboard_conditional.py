@@ -20,10 +20,13 @@ class ConditionalDashboardTests(unittest.TestCase):
         status, attrs = self.dashboard.snapshot({
             **self.response, 'ranked': [], 'eligibility_review': [self.offer] * 6,
         })
+        self.assertEqual(len(attrs['review']), 5)
+        self.assertEqual(attrs['review'][0], self.offer)
         table = self.dashboard.card(2, status, attrs)
         self.assertIn('Eligibility not confirmed', table)
         self.assertIn('Top 5 of 6', table)
         self.assertIn('Conditional &lt;offer&gt;', table)
+        self.assertIn('<td>2.98</td><td>61.73</td><td>2.57</td>', table)
         self.assertIn('<strong>62.14</strong>', table)
         self.assertNotIn('No offers ranked', table)
         summary = self.dashboard.card(3, status, attrs)
@@ -42,3 +45,12 @@ class ConditionalDashboardTests(unittest.TestCase):
         self.assertIn('Conditional &lt;offer&gt;', review)
         self.assertNotIn('Known terms', review)
         self.assertNotIn('Conditional', self.dashboard.card(2, 'refresh_failed', attrs))
+
+    def test_legacy_review_snapshot_preserves_net_without_inventing_breakdown(self):
+        legacy = {key: value for key, value in self.offer.items()
+                  if key not in {'import_cost_aud', 'supply_cost_aud', 'feed_in_credit_aud'}}
+        table = self.dashboard.card(2, self.response['computed_at'], {
+            'ranked': [], 'review': [legacy], 'counts': {'review': 1},
+        })
+        self.assertIn('Eligibility not confirmed', table)
+        self.assertIn('<td>n/a</td><td>n/a</td><td>n/a</td><td><strong>62.14</strong></td>', table)

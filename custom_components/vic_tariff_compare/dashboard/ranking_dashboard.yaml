@@ -47,7 +47,7 @@ views:
           {% set review = state_attr(entity, 'review') or [] %}
           {% set counts = state_attr(entity, 'counts') or {} %}
           {% macro cost_table(rows) -%}
-          <table><thead><tr><th>#</th><th>Offer</th><th>Import</th><th>Supply</th><th>Credit</th><th>Net</th></tr></thead><tbody>{% for p in rows %}<tr><td>{{ loop.index }}</td><td>{{ (p.brandName or p.brand or '') | e }}: {{ (p.displayName or p.planId) | e }}</td><td>{{ p.import_cost_aud }}</td><td>{{ p.supply_cost_aud }}</td><td>{{ p.feed_in_credit_aud }}</td><td><strong>{{ p.net_cost_aud }}</strong></td></tr>{% endfor %}</tbody></table>
+          <table><thead><tr><th>#</th><th>Offer</th><th>Import</th><th>Supply</th><th>Credit</th><th>Net</th></tr></thead><tbody>{% for p in rows %}<tr><td>{{ loop.index }}</td><td>{{ (p.brandName or p.brand or '') | e }}: {{ (p.displayName or p.planId) | e }}</td><td>{{ p.import_cost_aud | default('n/a') }}</td><td>{{ p.supply_cost_aud | default('n/a') }}</td><td>{{ p.feed_in_credit_aud | default('n/a') }}</td><td><strong>{{ p.net_cost_aud }}</strong></td></tr>{% endfor %}</tbody></table>
           {%- endmacro %}
           {% if status in ['refresh_failed', 'unknown', 'unavailable'] or not (ranked or review) %}
           No offers ranked. See the coverage and exclusions.
