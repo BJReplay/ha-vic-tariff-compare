@@ -14,6 +14,49 @@ function offerName(offer) {
   return `${offer.brandName || offer.brand || ''}: ${offer.displayName || offer.planId || ''}`;
 }
 
+function formatKwh(value) {
+  if ((typeof value !== 'number' && typeof value !== 'string') || String(value).trim() === '') return 'n/a';
+  const amount = Number(value);
+  return Number.isFinite(amount) ? amount.toFixed(1) : 'n/a';
+}
+
+function publishedLink(label, value) {
+  if (typeof value !== 'string') return null;
+  try {
+    const url = new URL(value);
+    if (url.protocol !== 'https:' || url.username || url.password) return null;
+    const link = element('a', label);
+    link.href = url.href;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    return link;
+  } catch {
+    return null;
+  }
+}
+
+function offerCell(offer) {
+  const cell = element('td');
+  const details = element('details');
+  details.append(element('summary', offerName(offer)));
+  if (offer.planId) details.append(element('p', `Plan ID: ${offer.planId}`));
+  const eligibility = offer.eligibility;
+  const reasons = Array.isArray(eligibility?.reasons) ? eligibility.reasons : [];
+  for (const reason of reasons) {
+    if (reason?.text) details.append(element('p', reason.text));
+  }
+  const links = [publishedLink('Published eligibility details', eligibility?.eligibility_url),
+    publishedLink('Published terms', eligibility?.terms_url)].filter(Boolean);
+  for (const link of links) {
+    const line = element('p');
+    line.append(link);
+    details.append(line);
+  }
+  if (!links.length) details.append(element('p', 'No link published. Quote the plan ID when checking with the retailer.'));
+  cell.append(details);
+  return cell;
+}
+
 function resultsTable(title, offers, limit) {
   const section = element('section');
   section.append(element('h3', title));
@@ -37,8 +80,9 @@ function resultsTable(title, offers, limit) {
   const body = element('tbody');
   shown.forEach((offer, index) => {
     const row = element('tr');
-    for (const value of [index + 1, offerName(offer), offer.import_cost_aud,
-      offer.supply_cost_aud, offer.feed_in_credit_aud, offer.net_cost_aud]) {
+    row.append(element('td', index + 1), offerCell(offer));
+    for (const value of [offer.import_cost_aud, offer.supply_cost_aud,
+      offer.feed_in_credit_aud, offer.net_cost_aud]) {
       row.append(element('td', value ?? 'n/a'));
     }
     body.append(row);
@@ -125,12 +169,12 @@ class RankingCard extends HTMLElement {
       card.append(status);
       if (result) {
         const h = result.history;
-        card.append(element('p', `${result.postcode} · ${result.distributor} · ${h.first_day} to ${h.last_day} · ${h.days_priced} complete days · ${h.import_kwh} kWh imported · ${h.export_kwh} kWh exported.`));
+        card.append(element('p', `${result.postcode} · ${result.distributor} · ${h.first_day} to ${h.last_day} · ${h.days_priced} complete days · ${formatKwh(h.import_kwh)} kWh imported · ${formatKwh(h.export_kwh)} kWh exported.`));
         if (h.days_omitted) card.append(element('p', `${h.days_omitted} days omitted due to incomplete history.`));
         if (result.catalogue_partial) card.append(element('p', 'Catalogue incomplete or stale. Not every advertised offer is represented.'));
         card.append(element('p', `Calculated ${new Date(result.computed_at).toLocaleString()}.`));
-        card.append(resultsTable('Known eligibility checks met', result.ranked || [], 10));
-        card.append(resultsTable('Eligibility not confirmed', result.eligibility_review || [], 5));
+        card.append(resultsTable('Known eligibility checks met', result.ranked || [], 15));
+        card.append(resultsTable('Eligibility not confirmed', result.eligibility_review || [], 15));
         card.append(element('p', 'Check retailer conditions and actual rates before switching. Published estimates are not a replay of wholesale or variable costs.'));
         const skipped = result.not_scored || [];
         if (skipped.length) {
