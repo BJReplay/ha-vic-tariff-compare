@@ -1,0 +1,71 @@
+title: Victorian Tariffs
+views:
+  - title: Tariff ranking
+    path: ranking
+    icon: mdi:transmission-tower
+    type: masonry
+    cards:
+      - type: button
+        name: Recalculate ranking
+        icon: mdi:calculator-variant
+        entity: input_button.vic_tariff_compare_refresh_ranking
+        show_state: false
+        tap_action:
+          action: perform-action
+          perform_action: input_button.press
+          target:
+            entity_id: input_button.vic_tariff_compare_refresh_ranking
+      - type: markdown
+        title: Net electricity cost comparison
+        entity_id: sensor.vic_tariff_compare_ranking
+        content: |-
+          {% set entity = 'sensor.vic_tariff_compare_ranking' %}
+          {% set status = states(entity) %}
+          {% set h = state_attr(entity, 'history') or {} %}
+          {% if status == 'refresh_failed' %}
+          **Comparison failed.** Check the offer catalogue and Recorder history, then recalculate. Run `vic_tariff_compare.rank_net_costs` in Developer Tools for the error.
+          {% elif not h %}
+          No comparison yet. Let the offer catalogue load, then select **Recalculate ranking**.
+          {% else %}
+          **{{ state_attr(entity, 'postcode') | e }} · {{ state_attr(entity, 'distributor') | e }}**
+
+          {{ h.first_day }} to {{ h.last_day }} · {{ h.days_priced }} complete days · {{ h.import_kwh | float | round(2) }} kWh imported · {{ h.export_kwh | float | round(2) }} kWh exported.
+
+          {% if h.days_omitted %}**{{ h.days_omitted }} days omitted** because the required complete history was not available.{% endif %}
+
+          {% if state_attr(entity, 'catalogue_partial') %}**Catalogue incomplete or stale.** The ranking does not represent every advertised offer.{% endif %}
+
+          Calculated {{ as_local(as_datetime(status)).strftime('%d %b %Y %H:%M') }}. Recalculate after changing the supply location or grid sensors. Uses current rates, not historic bills.
+          {% endif %}
+      - type: markdown
+        title: Cheapest among scored offers
+        entity_id: sensor.vic_tariff_compare_ranking
+        content: |-
+          {% set entity = 'sensor.vic_tariff_compare_ranking' %}
+          {% set rows = state_attr(entity, 'ranked') or [] %}
+          {% set counts = state_attr(entity, 'counts') or {} %}
+          {% if rows %}
+          Top {{ rows | count }} of {{ counts.ranked }}. **AUD**, usage and supply incl. GST. No other fees or discounts.
+
+          <table><thead><tr><th>#</th><th>Offer</th><th>Import</th><th>Supply</th><th>Credit</th><th>Net</th></tr></thead><tbody>{% for p in rows %}<tr><td>{{ p.rank }}</td><td>{{ (p.brandName or p.brand or '') | e }}: {{ (p.displayName or p.planId) | e }}</td><td>{{ p.import_cost_aud }}</td><td>{{ p.supply_cost_aud }}</td><td>{{ p.feed_in_credit_aud }}</td><td><strong>{{ p.net_cost_aud }}</strong></td></tr>{% endfor %}</tbody></table>
+          {% else %}
+          No offers ranked. See the coverage and exclusions.
+          {% endif %}
+      - type: markdown
+        title: Review and exclusions
+        entity_id: sensor.vic_tariff_compare_ranking
+        content: |-
+          {% set entity = 'sensor.vic_tariff_compare_ranking' %}
+          {% set review = state_attr(entity, 'review') or [] %}
+          {% set skipped = state_attr(entity, 'skipped') or [] %}
+          {% set counts = state_attr(entity, 'counts') or {} %}
+          **Eligibility review:** {{ counts.get('review', 0) }} · **Not scored:** {{ counts.get('skipped', 0) }}
+
+          {% for p in review %}
+          <div>{{ (p.brandName or p.brand or '') | e }}: {{ (p.displayName or p.planId) | e }} (AUD {{ p.net_cost_aud }}, eligibility not confirmed)</div>
+          {% endfor %}
+          {% for p in skipped %}
+          <div>{{ (p.brandName or p.brand or '') | e }}: {{ (p.displayName or p.planId) | e }}: {{ p.reason | e }}</div>
+          {% endfor %}
+
+          For all results and reasons, run `vic_tariff_compare.rank_net_costs` in Developer Tools.

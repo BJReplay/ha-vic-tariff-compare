@@ -16,6 +16,7 @@ from .const import DOMAIN
 from .coverage import window
 from .eligibility import location_match
 from .import_pricing import HOUR, Unsupported, hourly_import, rank_import
+from .net_actions import async_setup_net_actions
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -65,6 +66,7 @@ def _compare(snapshot, config, intervals, now, runtime_problem):
 
 @callback
 def async_setup_import_actions(hass, runtime):
+    async_setup_net_actions(hass, runtime, _read)
     lock = asyncio.Lock()
 
     async def handle(call):

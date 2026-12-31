@@ -46,3 +46,6 @@ download_distributor_boundaries:
 rank_import_costs:
   name: Rank electricity offers by import cost
   description: Apply currently advertised usage rates to recorded grid imports. Excludes supply charges, feed-in credits, discounts, and other fees.
+rank_net_costs:
+  name: Rank electricity offers by net cost
+  description: Compare grid import and daily supply charges less feed-in credits over complete days of recorded history. Excludes discounts and other fees.

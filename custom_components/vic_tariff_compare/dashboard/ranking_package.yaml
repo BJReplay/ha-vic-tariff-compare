@@ -1,0 +1,38 @@
+# Include as a Home Assistant package. See docs/net-ranking.md.
+input_button:
+  vic_tariff_compare_refresh_ranking:
+    name: Refresh tariff ranking
+    icon: mdi:refresh
+
+template:
+  - triggers:
+      - trigger: state
+        entity_id: input_button.vic_tariff_compare_refresh_ranking
+        not_to:
+          - unknown
+          - unavailable
+      - trigger: time
+        at: '07:15:00'
+    actions:
+      - action: vic_tariff_compare.rank_net_costs
+        response_variable: ranking_response
+        continue_on_error: true
+    sensor:
+      - name: Victorian tariff ranking
+        unique_id: vic_tariff_compare_dashboard_ranking
+        default_entity_id: sensor.vic_tariff_compare_ranking
+        state: "{{ (ranking_response | default({})).get('computed_at', 'refresh_failed') }}"
+        attributes:
+          history: "{{ (ranking_response | default({})).get('history', {}) }}"
+          postcode: "{{ (ranking_response | default({})).get('postcode', none) }}"
+          distributor: "{{ (ranking_response | default({})).get('distributor', none) }}"
+          catalogue_last_attempt: "{{ (ranking_response | default({})).get('catalogue_last_attempt', none) }}"
+          catalogue_partial: "{{ (ranking_response | default({})).get('catalogue_partial', false) }}"
+          counts: >-
+            {% set r = ranking_response | default({}) %}
+            {{ {'ranked': r.get('ranked', []) | count, 'review': r.get('eligibility_review', []) | count, 'skipped': r.get('not_scored', []) | count} }}
+          ranked: >-
+            {{ (ranking_response | default({})).get('ranked', [])[:10] | map(attribute='planId') | list
+               if false else (ranking_response | default({})).get('ranked', [])[:10] }}
+          review: "{{ (ranking_response | default({})).get('eligibility_review', [])[:5] }}"
+          skipped: "{{ (ranking_response | default({})).get('not_scored', [])[:5] }}"
