@@ -15,9 +15,9 @@
   "dependencies": [
     "recorder"
   ],
-  "documentation": "https://<scrubbed-url-domain>/energy-product-reference-data",
+  "documentation": "https://www.aer.gov.au/energy-product-reference-data",
   "iot_class": "cloud_polling",
-  "issue_tracker": "https://<scrubbed-url-domain>/BJReplay/ha-vic-tariff-compare/issues",
+  "issue_tracker": "https://ha-vic-tariff-compare/BJReplay/ha-vic-tariff-compare/issues",
   "integration_type": "service",
-  "version": "0.2.0"
+  "version": "0.2.1"
 }
