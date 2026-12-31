@@ -1,0 +1,145 @@
+"""Run the Victorian Tariff Compare catalogue outside the config flow."""
+from __future__ import annotations
+
+import asyncio
+from datetime import datetime, timedelta, timezone
+import logging
+
+import voluptuous as vol
+from homeassistant.core import SupportsResponse
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.event import async_track_time_interval
+from homeassistant.helpers.storage import Store
+
+from .catalogue import Client, public_offer, refresh
+from .const import DOMAIN
+from .eligibility import location_match
+
+_LOGGER = logging.getLogger(__name__)
+
+
+class CatalogueRuntime:
+    def __init__(self, hass, entry):
+        self.hass = hass
+        self.config = dict(entry.data)
+        self.location = [self.config["postcode"], self.config["distributor"]]
+        self.store = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}")
+        self.client = Client(async_get_clientsession(hass))
+        self.snapshot = None
+        self.problem = None
+        self.task = None
+        self.last_started = None
+
+    def start(self):
+        if self.task and not self.task.done():
+            return False
+        now = asyncio.get_running_loop().time()
+        if self.last_started is not None and now - self.last_started < 60:
+            return False
+        self.last_started = now
+        self.task = self.hass.async_create_background_task(self._run(), f"{DOMAIN} catalogue refresh")
+        return True
+
+    async def _run(self):
+        self.problem = None
+        try:
+            if self.snapshot is None:
+                stored = await self.store.async_load()
+                if isinstance(stored, dict) and stored.get("location") == self.location:
+                    self.snapshot = stored
+            self.snapshot = await refresh(self.client, self.config, self.snapshot)
+            await self.store.async_save(self.snapshot)
+        except Exception:
+            self.problem = "Catalogue refresh or local cache failed; check Home Assistant logs."
+            _LOGGER.exception("Unable to update tariff catalogue")
+
+    def result(self, data):
+        snapshot = self.snapshot or {}
+        busy = self.task is not None and not self.task.done()
+        issues = list(snapshot.get("issues", []))
+        if self.problem:
+            issues.append(self.problem)
+        now = datetime.now(timezone.utc)
+        old = (now - datetime.fromisoformat(snapshot["last_attempt"]) > timedelta(hours=25)
+               if snapshot.get("last_attempt") else False)
+        if old:
+            issues.append("Last catalogue attempt is more than 25 hours old.")
+        offers = []
+        matching_brands = set()
+        for item in snapshot.get("offers", []):
+            summary = item["summary"]
+            detail = snapshot["details"].get(summary["planId"], {}).get("detail") or {}
+            if location_match({**summary, **detail}, *self.location, now=now) == "excluded":
+                continue
+            row = {**item, "stale": item["stale"] or old or bool(self.problem)}
+            if row["geography"] == "match" and not row["stale"]:
+                if brand := summary.get("brandName") or summary.get("brand"):
+                    matching_brands.add(str(brand))
+            if data.get("brand") and data["brand"] != summary.get("brand"):
+                continue
+            if data.get("plan_id") and data["plan_id"] != summary.get("planId"):
+                continue
+            offer = public_offer(snapshot, row, self.config, data.get("include_detail", False))
+            if data.get("eligibility") and data["eligibility"] != offer["eligibility"]["status"]:
+                continue
+            offers.append(offer)
+        offset, limit = data.get("offset", 0), data.get("limit", 25)
+        state = ("refreshing" if busy else "failed" if self.problem and not snapshot else
+                 "partial" if issues else "ready" if snapshot else "not_started")
+        return {"status": state, "last_attempt": snapshot.get("last_attempt"),
+                "issues": issues, "matching_brands": sorted(matching_brands), "count": len(offers),
+                "offers": offers[offset:offset + limit],
+                "next_offset": offset + limit if offset + limit < len(offers) else None}
+
+
+async def async_setup(hass, config):
+    def runtime():
+        for entry in hass.config_entries.async_entries(DOMAIN):
+            current = getattr(entry, "runtime_data", None)
+            if isinstance(current, CatalogueRuntime):
+                return current
+        raise HomeAssistantError("Configure Victorian Tariff Compare first.")
+
+    async def handle_refresh(call):
+        active = runtime()
+        return {"started": active.start()}
+
+    async def handle_get(call):
+        return runtime().result(call.data)
+
+    hass.services.async_register(DOMAIN, "refresh_catalogue", handle_refresh,
+                                 schema=vol.Schema({}), supports_response=SupportsResponse.OPTIONAL)
+    hass.services.async_register(DOMAIN, "get_catalogue", handle_get, supports_response=SupportsResponse.ONLY,
+                                 schema=vol.Schema({
+        vol.Optional("offset", default=0): vol.All(vol.Coerce(int), vol.Range(min=0)),
+        vol.Optional("limit", default=25): vol.All(vol.Coerce(int), vol.Range(min=1, max=100)),
+        vol.Optional("brand"): str, vol.Optional("plan_id"): str,
+        vol.Optional("eligibility"): vol.In(["no_restrictions_reported", "known_checks_met", "needs_review", "not_eligible"]),
+        vol.Optional("include_detail", default=False): bool,
+    }))
+    return True
+
+
+async def async_setup_entry(hass, entry):
+    runtime = entry.runtime_data = CatalogueRuntime(hass, entry)
+
+    async def daily(_now):
+        runtime.start()
+
+    entry.async_on_unload(async_track_time_interval(hass, daily, timedelta(days=1)))
+    runtime.start()
+    return True
+
+
+async def async_unload_entry(hass, entry):
+    runtime = entry.runtime_data
+    if runtime.task and not runtime.task.done():
+        runtime.task.cancel()
+        await asyncio.gather(runtime.task, return_exceptions=True)
+    entry.runtime_data = None
+    return True
+
+
+async def async_remove_entry(hass, entry):
+    await Store(hass, 1, f"{DOMAIN}.{entry.entry_id}").async_remove()
