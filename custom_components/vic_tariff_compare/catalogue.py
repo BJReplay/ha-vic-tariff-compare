@@ -13,7 +13,12 @@ REGISTER = 'https://api.cdr.gov.au/cdr-register/v1/energy/data-holders/brands/su
 HOST = 'cdr.energymadeeasy.gov.au'
 AER = f'https://{HOST}'
 PLANS = '/cds-au/v1/energy/plans'
-SEED = '1st-energy agl alinta amber ampol dodo energy-locals energyaustralia engie flipped flow-power globird ovo-energy radian'.split()
+SEED = (
+    '1st-energy agl alinta amber ampol blue-nrg covau diamond dodo '
+    'energy-locals energy-locals-urban energyaustralia engie flipped flow-power '
+    'globird kogan lumo momentum nectr next-business origin ovo-energy powershop '
+    'radian real-utilities red-energy sumo-power tango'
+).split()
 DETAIL_TTL = 7 * 86400
 
 
