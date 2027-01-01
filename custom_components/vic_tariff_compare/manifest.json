@@ -2,11 +2,12 @@
   "domain": "vic_tariff_compare",
   "name": "Victorian Tariff Compare",
   "after_dependencies": [
+    "energy",
     "frontend",
     "lovelace"
   ],
   "categories": [
-    "energy.solar_batteries"
+    "energy.energy_prices"
   ],
   "codeowners": [
     "@BJReplay"
