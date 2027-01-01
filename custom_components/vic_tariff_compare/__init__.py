@@ -20,6 +20,7 @@ from .dashboard_strategy import async_register_dashboard, async_remove_dashboard
 from .eligibility import location_match
 from .history_cache import HourlyHistoryCache
 from .import_actions import async_setup_import_actions
+from .ranking_cache import RankingResultCache
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -32,6 +33,8 @@ class CatalogueRuntime:
         self.store = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}")
         self.history_store = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.history")
         self.history_cache = HourlyHistoryCache(self.history_store)
+        self.ranking_store = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.ranking")
+        self.ranking_cache = RankingResultCache(self.ranking_store)
         self.client = Client(async_get_clientsession(hass))
         self.snapshot = None
         self.problem = None
@@ -179,5 +182,6 @@ async def async_unload_entry(hass, entry):
 async def async_remove_entry(hass, entry):
     await Store(hass, 1, f"{DOMAIN}.{entry.entry_id}").async_remove()
     await Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.history").async_remove()
+    await Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.ranking").async_remove()
     if not any(other.entry_id != entry.entry_id for other in hass.config_entries.async_entries(DOMAIN)):
         await async_remove_dashboard_resource(hass)

@@ -95,11 +95,13 @@ test("strategy is selectable and points at a bundled card", async () => {
   assert.ok(registry.has(type.slice(7)));
 });
 
-test("opens with a fresh ranking, renders breakdown and does not recalculate on ordinary state updates", async () => {
+test("prefers the saved ranking on open and recalculates only on request", async () => {
   const { registry } = setup();
   let calls = 0;
+  const cachePreferences = [];
   async function callWS(message) {
     calls += 1;
+    cachePreferences.push(message.service_data.prefer_cached);
     assert.equal(message.type, "call_service");
     assert.equal(message.domain, "vic_tariff_compare");
     assert.equal(message.service, "rank_net_costs");
@@ -117,6 +119,7 @@ test("opens with a fresh ranking, renders breakdown and does not recalculate on 
           export_kwh: "3.00",
         },
         ranked: [],
+        ranking_cached: message.service_data.prefer_cached,
         eligibility_review: [
           {
             brandName: "Retailer",
@@ -132,8 +135,16 @@ test("opens with a fresh ranking, renders breakdown and does not recalculate on 
   }
   const card = cardFor(registry, admin, callWS);
   await settle();
+  assert.deepEqual(cachePreferences, [true]);
+  assert.match(card.shadowRoot.text, /Showing a saved ranking/);
   assert.match(card.shadowRoot.text, /Eligibility not confirmed/);
-  assert.match(card.shadowRoot.text, /12\.0 kWh imported .* 3\.0 kWh exported/);
+  assert.match(card.shadowRoot.text, /Grid imports 12\.0 kWh Grid exports 3\.0 kWh/);
+  const summary = findElements(
+    card.shadowRoot,
+    (node) => node.className === "summary-grid",
+  )[0];
+  assert.equal(summary.children.length, 4);
+  assert.equal(summary.children[2].children[1].textContent, "12.0 kWh");
   const section = card.shadowRoot.children[1].children.find(
     (node) =>
       node.tag === "section" &&
@@ -153,8 +164,10 @@ test("opens with a fresh ranking, renders breakdown and does not recalculate on 
     Array.from(costs, (cell) => cell.textContent),
     ["2.98", "1.73", "0.00", "4.71"],
   );
+  await card.recalculate();
+  assert.deepEqual(cachePreferences, [true, false]);
   card.hass = { user: admin, callWS };
-  assert.equal(calls, 1);
+  assert.equal(calls, 2);
 });
 
 test("non-admin does not call the action", async () => {
@@ -263,6 +276,10 @@ test("loads CDR plan detail on demand and renders data as text with full JSON", 
     planId: "plan-1",
     displayName: "Example plan",
     description: "<img src=x onerror=alert(1)>",
+    geography: {
+      includedPostcodes: ["3000", "3001"],
+      excludedPostcodes: ["3002"],
+    },
     additionalInformation: { termsUri: "https://retailer.example/terms" },
     electricityContract: { pricingModel: "SINGLE_RATE" },
   };
@@ -316,6 +333,15 @@ test("loads CDR plan detail on demand and renders data as text with full JSON", 
   assert.match(disclosure.text, /SINGLE_RATE/);
   assert.match(disclosure.text, /Full JSON/);
   assert.match(disclosure.text, /<img src=x onerror=alert\(1\)>/);
+  const structured = disclosure.children[1].children[1];
+  assert.doesNotMatch(
+    structured.text,
+    /3000|3001|3002|includedPostcodes|excludedPostcodes/,
+  );
+  const fullJson = disclosure.children[1].children.find(
+    (node) => node.tag === "details",
+  );
+  assert.match(fullJson.text, /includedPostcodes/);
   assert.equal(
     findElements(disclosure, (node) => node.tag === "img").length,
     0,

@@ -4,6 +4,7 @@ import asyncio
 import json
 from datetime import datetime, timedelta
 
+import voluptuous as vol  # pyright: ignore[reportMissingImports]
 from homeassistant.components.recorder import get_instance  # pyright: ignore[reportMissingImports]
 from homeassistant.components.recorder.statistics import get_metadata  # pyright: ignore[reportMissingImports]
 from homeassistant.core import SupportsResponse, callback  # pyright: ignore[reportMissingImports]
@@ -53,6 +54,20 @@ def _history_cache_key(hass, sensors):
 
 def _aggregate_history(history, start, end):
     return [aggregate_hourly_energy(sources, start, end) for sources in history]
+
+
+def _ranking_cache_key(snapshot, problem, config, history_key, now):
+    return json.dumps(
+        {
+            "catalogue_last_attempt": snapshot.get("last_attempt"),
+            "catalogue_problem": problem,
+            "configuration": config,
+            "history_key": history_key,
+            "as_of": now.astimezone(LOCAL).date().isoformat(),
+        },
+        sort_keys=True,
+        separators=(",", ":"),
+    )
 
 
 def _replay(snapshot, problem, config, readings, start, end, now):
@@ -111,8 +126,7 @@ def async_setup_net_actions(hass, runtime, read):
             user = await hass.auth.async_get_user(call.context.user_id)
             if user is None or not user.is_admin:
                 raise Unauthorized(user_id=call.context.user_id)
-        if call.data:
-            raise HomeAssistantError("This action does not accept parameters.")
+        prefer_cached = call.data.get("prefer_cached", False)
         if lock.locked():
             raise HomeAssistantError("A net comparison is already running.")
         async with lock:
@@ -137,34 +151,55 @@ def async_setup_net_actions(hass, runtime, read):
                 return [read(hass, group, start, end) for group in sensors]
 
             try:
-                cache_key = await get_instance(hass).async_add_executor_job(_history_cache_key, hass, sensors)
-
-                async def fetch_history():
-                    history = await get_instance(hass).async_add_executor_job(read_history)
-                    return await hass.async_add_executor_job(_aggregate_history, history, start_stamp, end_stamp)
-
-                readings = await active.history_cache.async_get(
-                    cache_key,
-                    len(sensors),
-                    start_stamp,
-                    end_stamp,
-                    fetch_history,
-                    now.timestamp(),
+                history_key = await get_instance(hass).async_add_executor_job(
+                    _history_cache_key, hass, sensors
                 )
-                result = await hass.async_add_executor_job(
-                    _replay,
-                    snapshot,
-                    problem,
-                    config,
-                    readings,
-                    start_stamp,
-                    end_stamp,
-                    now,
+                ranking_key = _ranking_cache_key(
+                    snapshot, problem, config, history_key, now
+                )
+
+                async def calculate():
+                    async def fetch_history():
+                        history = await get_instance(hass).async_add_executor_job(read_history)
+                        return await hass.async_add_executor_job(
+                            _aggregate_history, history, start_stamp, end_stamp
+                        )
+
+                    readings = await active.history_cache.async_get(
+                        history_key,
+                        len(sensors),
+                        start_stamp,
+                        end_stamp,
+                        fetch_history,
+                        now.timestamp(),
+                    )
+                    return await hass.async_add_executor_job(
+                        _replay,
+                        snapshot,
+                        problem,
+                        config,
+                        readings,
+                        start_stamp,
+                        end_stamp,
+                        now,
+                    )
+
+                result, ranking_cached = await active.ranking_cache.async_get_or_create(
+                    ranking_key,
+                    now.timestamp(),
+                    calculate,
+                    force=not prefer_cached,
                 )
             except (Unsupported, KeyError, RuntimeError, ValueError) as err:
                 raise HomeAssistantError(f"Cannot compare net tariffs: {err}") from err
             if runtime() is not active or tuple(_statistics(hass, config, key) for key in keys) != sensors:
                 raise HomeAssistantError("Supply configuration changed during comparison. Run it again.")
-            return result
+            return {**result, "ranking_cached": ranking_cached}
 
-    hass.services.async_register(DOMAIN, "rank_net_costs", handle, supports_response=SupportsResponse.ONLY)
+    hass.services.async_register(
+        DOMAIN,
+        "rank_net_costs",
+        handle,
+        schema=vol.Schema({vol.Optional("prefer_cached", default=False): bool}),
+        supports_response=SupportsResponse.ONLY,
+    )

@@ -38,7 +38,7 @@ In **Developer Tools → Actions**, run one of these actions after the first cat
 
 | Action | Result |
 | --- | --- |
-| `vic_tariff_compare.rank_net_costs` | Full ranking by import + supply − feed-in credit; includes coverage, eligibility review and reasons offers were not scored. |
+| `vic_tariff_compare.rank_net_costs` | Full ranking by import + supply − feed-in credit; includes coverage, eligibility review and reasons offers were not scored. Calls recalculate by default; `prefer_cached: true` returns a matching saved ranking from the last 24 hours. |
 | `vic_tariff_compare.rank_import_costs` | Import usage charges only. See [import-only ranking](docs/import-ranking.md). |
 | `vic_tariff_compare.get_catalogue` | Catalogue status, warnings, matching brands, offer summaries and eligibility. |
 | `vic_tariff_compare.refresh_catalogue` | Starts a background refresh of advertised offers. |
