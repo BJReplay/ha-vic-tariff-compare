@@ -1,19 +1,25 @@
 """Read Recorder and expose the net tariff ranking on demand."""
 
 import asyncio
+import json
 from datetime import datetime, timedelta
 
-from homeassistant.components.recorder import get_instance
-from homeassistant.core import SupportsResponse, callback
-from homeassistant.exceptions import HomeAssistantError, Unauthorized
-from homeassistant.helpers import entity_registry as er
-from homeassistant.util import dt as dt_util
+from homeassistant.components.recorder import get_instance  # pyright: ignore[reportMissingImports]
+from homeassistant.components.recorder.statistics import get_metadata  # pyright: ignore[reportMissingImports]
+from homeassistant.core import SupportsResponse, callback  # pyright: ignore[reportMissingImports]
+from homeassistant.exceptions import HomeAssistantError, Unauthorized  # pyright: ignore[reportMissingImports]
+from homeassistant.helpers import entity_registry as er  # pyright: ignore[reportMissingImports]
+from homeassistant.util import dt as dt_util  # pyright: ignore[reportMissingImports]
 
 from .catalogue import public_offer
 from .const import DOMAIN
 from .coverage import window
 from .eligibility import location_match
-from .energy_sources import aggregate_hourly_energy, configured_statistics
+from .energy_sources import (
+    aggregate_hourly_energy,
+    configured_statistics,
+    statistics_result_unit,
+)
 from .import_pricing import LOCAL, Unsupported
 from .net_pricing import ZERO, complete_days, rank_net
 
@@ -23,8 +29,33 @@ def _statistics(hass, config, key):
     return configured_statistics(config, key, entities)
 
 
-def _replay(snapshot, problem, config, history, start, end, now):
-    readings = [aggregate_hourly_energy(sources, start, end) for sources in history]
+def _history_cache_key(hass, sensors):
+    statistic_ids = {statistic_id for group in sensors for statistic_id in group}
+    metadata = get_metadata(hass, statistic_ids=statistic_ids)
+    units = {}
+    for statistic_id in statistic_ids:
+        state = hass.states.get(statistic_id)
+        metadata_unit = metadata.get(statistic_id, (None, {}))[1].get("unit_of_measurement")
+        state_unit = state.attributes.get("unit_of_measurement") if state else None
+        units[statistic_id] = statistics_result_unit(metadata_unit, state_unit)
+    sources = [
+        [
+            {
+                "statistic_id": statistic_id,
+                "unit": units[statistic_id],
+            }
+            for statistic_id in group
+        ]
+        for group in sensors
+    ]
+    return json.dumps(sources, sort_keys=True, separators=(",", ":"))
+
+
+def _aggregate_history(history, start, end):
+    return [aggregate_hourly_energy(sources, start, end) for sources in history]
+
+
+def _replay(snapshot, problem, config, readings, start, end, now):
     groups, candidates = complete_days(readings[0], readings[1] if len(readings) == 2 else None, start, end)
     if not groups:
         raise Unsupported("No complete Victorian billing days with the required Recorder history")
@@ -100,23 +131,37 @@ def async_setup_net_actions(hass, runtime, read):
                 raise HomeAssistantError("Grid import/export statistics are missing or duplicated. Reconfigure the integration.")
             now = dt_util.utcnow()
             start, end = window(now)
+            start_stamp, end_stamp = int(start.timestamp()), int(end.timestamp())
 
             def read_history():
                 return [read(hass, group, start, end) for group in sensors]
 
             try:
-                history = await get_instance(hass).async_add_executor_job(read_history)
+                cache_key = await get_instance(hass).async_add_executor_job(_history_cache_key, hass, sensors)
+
+                async def fetch_history():
+                    history = await get_instance(hass).async_add_executor_job(read_history)
+                    return await hass.async_add_executor_job(_aggregate_history, history, start_stamp, end_stamp)
+
+                readings = await active.history_cache.async_get(
+                    cache_key,
+                    len(sensors),
+                    start_stamp,
+                    end_stamp,
+                    fetch_history,
+                    now.timestamp(),
+                )
                 result = await hass.async_add_executor_job(
                     _replay,
                     snapshot,
                     problem,
                     config,
-                    history,
-                    int(start.timestamp()),
-                    int(end.timestamp()),
+                    readings,
+                    start_stamp,
+                    end_stamp,
                     now,
                 )
-            except (Unsupported, KeyError, RuntimeError) as err:
+            except (Unsupported, KeyError, RuntimeError, ValueError) as err:
                 raise HomeAssistantError(f"Cannot compare net tariffs: {err}") from err
             if runtime() is not active or tuple(_statistics(hass, config, key) for key in keys) != sensors:
                 raise HomeAssistantError("Supply configuration changed during comparison. Run it again.")

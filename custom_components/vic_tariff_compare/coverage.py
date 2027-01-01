@@ -1,9 +1,10 @@
 """Recorder-independent coverage checks."""
+
 from calendar import monthrange
-from datetime import timedelta
 from math import isfinite
 
 HOUR = 3600
+
 
 def window(now):
     """Return an exclusive UTC end and start at most 12 calendar months earlier."""
@@ -12,17 +13,22 @@ def window(now):
     start = end.replace(year=year, day=min(end.day, monthrange(year, end.month)[1]))
     return start, end
 
+
 def _values(rows, key):
-    return {row["start"]: row[key] for row in rows
-            if isinstance(row.get("start"), (int, float))
-            and isinstance(row.get(key), (int, float)) and isfinite(row[key])}
+    return {
+        row["start"]: row[key]
+        for row in rows
+        if isinstance(row.get("start"), (int, float)) and isinstance(row.get(key), (int, float)) and isfinite(row[key])
+    }
+
 
 def usable_hours(rows, kind, start, end):
     """Return valid bucket starts; never bridge a missing cumulative sample."""
     values = _values(rows, "sum" if kind == "energy" else "mean")
-    return {ts for ts, val in values.items()
-            if start <= ts < end and (kind == "power" or
-                (ts - HOUR in values and val >= values[ts - HOUR]))}
+    return {
+        ts for ts, val in values.items() if start <= ts < end and (kind == "power" or (ts - HOUR in values and val >= values[ts - HOUR]))
+    }
+
 
 def joint_coverage(hour_sets):
     """Return first bucket, exclusive end, and missing hourly buckets."""

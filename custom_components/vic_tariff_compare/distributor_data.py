@@ -1,4 +1,5 @@
 """Download and validate the statewide electricity distributor boundary layer."""
+
 from __future__ import annotations
 
 import json
@@ -7,13 +8,9 @@ import os
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
-from aiohttp import ClientTimeout
+from aiohttp import ClientTimeout  # pyright: ignore[reportMissingImports]
 
-SOURCE = (
-    "https://"
-    "spatial.planning.vic.gov.au"
-    "/gis/rest/services/electricity_infrastructure/MapServer/9/query"
-)
+SOURCE = "https://spatial.planning.vic.gov.au/gis/rest/services/electricity_infrastructure/MapServer/9/query"
 FIELD = "ENERGY_DISTRIBUTOR"
 NETWORKS = {"AUSNET", "CITIPOWER", "JEMENA", "POWERCOR", "UNITED ENERGY"}
 MAX_BYTES = 32 * 1024 * 1024
@@ -22,11 +19,15 @@ MAX_FEATURES = 2000
 
 def _valid_ring(ring):
     return (
-        isinstance(ring, list) and len(ring) >= 4 and ring[0] == ring[-1]
+        isinstance(ring, list)
+        and len(ring) >= 4
+        and ring[0] == ring[-1]
         and all(
-            isinstance(point, list) and len(point) == 2
+            isinstance(point, list)
+            and len(point) == 2
             and all(type(value) in (int, float) for value in point)
-            and -180 <= point[0] <= 180 and -90 <= point[1] <= 90
+            and -180 <= point[0] <= 180
+            and -90 <= point[1] <= 90
             and all(math.isfinite(value) for value in point)
             for point in ring
         )
@@ -36,11 +37,15 @@ def _valid_ring(ring):
 def validate(raw, expected_count):
     """Reject incomplete, malformed or unexpected responses before writing."""
     document = json.loads(raw)
-    if not isinstance(document, dict) or document.get("type") != "FeatureCollection" or (
-        document.get("crs") is not None or document.get("error")
-        or document.get("exceededTransferLimit")
-        or (isinstance(document.get("properties"), dict)
-            and document["properties"].get("exceededTransferLimit"))
+    if (
+        not isinstance(document, dict)
+        or document.get("type") != "FeatureCollection"
+        or (
+            document.get("crs") is not None
+            or document.get("error")
+            or document.get("exceededTransferLimit")
+            or (isinstance(document.get("properties"), dict) and document["properties"].get("exceededTransferLimit"))
+        )
     ):
         raise ValueError("Expected a complete WGS84 GeoJSON FeatureCollection")
     features = document.get("features")
@@ -52,7 +57,7 @@ def validate(raw, expected_count):
             raise ValueError("Invalid distributor feature")
         properties, geometry = item.get("properties"), item.get("geometry")
         if not isinstance(properties, dict) or not isinstance(geometry, dict):
-            raise ValueError("Missing distributor name or geometry")
+            raise TypeError("Missing distributor name or geometry")
         name = properties.get(FIELD)
         if not isinstance(name, str) or name not in NETWORKS:
             raise ValueError("Unexpected distributor name")
@@ -64,9 +69,10 @@ def validate(raw, expected_count):
             polygons = coordinates
         else:
             raise ValueError("Expected distributor polygon geometry")
-        if not isinstance(polygons, list) or not polygons or not all(
-            isinstance(polygon, list) and polygon and all(_valid_ring(ring) for ring in polygon)
-            for polygon in polygons
+        if (
+            not isinstance(polygons, list)
+            or not polygons
+            or not all(isinstance(polygon, list) and polygon and all(_valid_ring(ring) for ring in polygon) for polygon in polygons)
         ):
             raise ValueError("Invalid distributor polygon coordinates")
     if names != NETWORKS:
@@ -76,8 +82,10 @@ def validate(raw, expected_count):
 
 async def _download(session, params, limit):
     async with session.get(
-        SOURCE, params={"where": "1=1", **params},
-        timeout=ClientTimeout(total=45), allow_redirects=False,
+        SOURCE,
+        params={"where": "1=1", **params},
+        timeout=ClientTimeout(total=45),
+        allow_redirects=False,
     ) as response:
         response.raise_for_status()
         if response.status != 200:
@@ -98,9 +106,16 @@ async def async_download(session):
     count = result.get("count") if isinstance(result, dict) and not result.get("error") else None
     if type(count) is not int or not len(NETWORKS) <= count <= MAX_FEATURES:
         raise ValueError("Unexpected distributor feature count")
-    raw = await _download(session, {
-        "f": "geojson", "outFields": FIELD, "returnGeometry": "true", "outSR": "4326",
-    }, MAX_BYTES)
+    raw = await _download(
+        session,
+        {
+            "f": "geojson",
+            "outFields": FIELD,
+            "returnGeometry": "true",
+            "outSR": "4326",
+        },
+        MAX_BYTES,
+    )
     return raw, count
 
 

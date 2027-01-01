@@ -6,10 +6,10 @@ import asyncio
 import logging
 from pathlib import Path
 
-from aiohttp import ClientError
-from homeassistant.core import SupportsResponse, callback
-from homeassistant.exceptions import HomeAssistantError, Unauthorized
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from aiohttp import ClientError  # pyright: ignore[reportMissingImports]
+from homeassistant.core import SupportsResponse, callback  # pyright: ignore[reportMissingImports]
+from homeassistant.exceptions import HomeAssistantError, Unauthorized  # pyright: ignore[reportMissingImports]
+from homeassistant.helpers.aiohttp_client import async_get_clientsession  # pyright: ignore[reportMissingImports]
 
 from .const import DOMAIN
 from .distributor_data import async_download, install

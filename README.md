@@ -28,7 +28,7 @@ Selected grid statistics need Recorder hourly cumulative energy statistics (`sum
 
 ## Add the dashboard
 
-On Home Assistant 2026.5 or newer, go to **Settings → Dashboards → Add dashboard → Community dashboards → Victorian Tariff Compare**. Leave **Show in sidebar** enabled. The dashboard calculates when opened and has a **Recalculate ranking** button. No YAML package, helper, resource entry or custom card install is required. Comparison data requires an administrator.
+On Home Assistant 2026.5 or newer, go to **Settings → Dashboards → Add dashboard → Community dashboards → Victorian Tariff Compare**. Leave **Show in sidebar** enabled. The dashboard calculates when opened and has a **Recalculate ranking** button. It caches normalized hourly Recorder history for up to 24 hours in per-entry persistent storage and reuses a fresh cache after restarts. Each priced group shows 15 offers initially; use **Show more** to reveal additional ranked offers. Expand an offer and load its CDR plan detail for a structured view and the full JSON. No YAML package, helper, resource entry or custom card install is required. Comparison data requires an administrator.
 
 See the [dashboard guide](docs/community-dashboard.md) for startup and migration details. The [manual YAML dashboard](docs/net-ranking.md#install-the-native-dashboard) remains available.
 

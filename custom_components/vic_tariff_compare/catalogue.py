@@ -2,11 +2,11 @@
 
 import asyncio
 import re
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 from urllib.parse import parse_qs, quote, urlencode, urljoin, urlsplit
 
-import aiohttp
+import aiohttp  # pyright: ignore[reportMissingImports]
 
 from .eligibility import assess, location_match
 
@@ -65,7 +65,7 @@ def retry_after(value):
         return min(120, max(1, int(value)))
     except (TypeError, ValueError):
         try:
-            return min(120, max(1, (parsedate_to_datetime(value) - datetime.now(timezone.utc)).total_seconds()))
+            return min(120, max(1, (parsedate_to_datetime(value) - datetime.now(UTC)).total_seconds()))
         except (TypeError, ValueError, OverflowError):
             return 5
 
@@ -103,7 +103,7 @@ class Client:
                             delay = 2
                         if not delay or attempt:
                             raise FeedError(f"HTTP {response.status}")
-                except (aiohttp.ClientConnectionError, asyncio.TimeoutError) as exc:
+                except (TimeoutError, aiohttp.ClientConnectionError) as exc:
                     if attempt:
                         raise FeedError("Connection failure") from exc
                     delay = 2
@@ -113,6 +113,7 @@ class Client:
         raise FeedError("Request failed")
 
     async def discover(self):
+        """Discover retailer product-base URIs and report incomplete discovery."""
         bases = {f"{AER}/{slug}" for slug in SEED}
         issues = []
         try:
@@ -132,6 +133,7 @@ class Client:
         return bases, issues
 
     async def list_plans(self, base):
+        """Fetch all current plan summaries from one product feed."""
         endpoint = _base(base) + PLANS
         query = {"fuelType": "ALL", "effective": "CURRENT", "page-size": "1000"}
         url = endpoint + "?" + urlencode(query)
@@ -170,6 +172,7 @@ class Client:
         raise FeedError("Too many catalogue pages")
 
     async def detail(self, base, plan_id):
+        """Fetch and validate the Generic Plan Detail for a plan ID."""
         if plan_id in (".", "..") or any(ch in plan_id for ch in ("/", "\\")):
             raise FeedError("Invalid plan ID")
         url = _base(base) + PLANS + "/" + quote(plan_id, safe="")
@@ -183,7 +186,7 @@ async def refresh(client, config, old=None):
     location = [config["postcode"], config["distributor"]]
     old = old if old and old.get("location") == location else {}
     feeds, details, offers = {}, {}, []
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     stamp = now.timestamp()
     previous = old.get("feeds", {})
     bases, notes = await client.discover()
@@ -232,7 +235,7 @@ async def refresh(client, config, old=None):
                 stale = True
                 issues.append(f"Plan {key}: {exc}")
         if item.get("detail"):
-            checked = location_match({**summary, **item["detail"]}, *location, now=now)
+            checked = location_match({**summary, **item["detail"]}, *location, now=now) # pyright: ignore[reportGeneralTypeIssues]
             geo = "excluded" if checked == "excluded" else "review" if "review" in (checked, geo) else "match"
         return key, item, {"summary": summary, "geography": geo, "stale": stale}
 

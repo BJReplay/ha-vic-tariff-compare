@@ -1,8 +1,8 @@
 """Catch an invalid or placeholder boundary source before deployment."""
-from pathlib import Path
 import unittest
-from urllib.parse import urlsplit
+from pathlib import Path
 from runpy import run_path
+from urllib.parse import urlsplit
 
 
 class DistributorSourceTests(unittest.TestCase):
