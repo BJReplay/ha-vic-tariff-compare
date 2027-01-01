@@ -369,7 +369,7 @@ class RankingCard extends HTMLElement {
     }
   }
 
-  retailerFilter() {
+  retailerFilter(result, error) {
     const picker = element("details");
     picker.className = "retailer-picker";
     const summary = element("summary");
@@ -378,7 +378,9 @@ class RankingCard extends HTMLElement {
     fields.append(element("legend", "Retailer filter"));
     const all = element("button", "Select all");
     const none = element("button", "Deselect all");
+    const apply = element("button", "Apply filter");
     all.type = none.type = "button";
+    apply.type = "button";
     const hint = element("p");
     hint.setAttribute("role", "status");
     const list = element("div");
@@ -387,9 +389,19 @@ class RankingCard extends HTMLElement {
       const count = inputs.filter(([, input]) => input.checked).length;
       summary.textContent = `Retailers (${count} of ${inputs.length} selected)`;
       hint.textContent = this.filterPending
-        ? "Press Recalculate ranking to apply the selection."
+        ? "Apply the selection to update offers without recalculating."
         : "";
+      apply.disabled = this.busy || !this.filterPending || !result;
     }
+    apply.addEventListener("click", () => {
+      if (this.busy || !this.filterPending || !result) return;
+      this.visibleCounts = {
+        ranked: OFFER_BATCH,
+        eligibility_review: OFFER_BATCH,
+      };
+      this.filterPending = false;
+      this.render(result, error);
+    });
     const inputs = this.retailers.map(([key, name]) => {
       const label = element("label");
       const input = element("input");
@@ -418,7 +430,7 @@ class RankingCard extends HTMLElement {
       });
     }
     updateSummary.call(this);
-    fields.append(all, none, list, hint);
+    fields.append(all, none, apply, list, hint);
     picker.append(summary, fields);
     return picker;
   }
@@ -512,7 +524,8 @@ class RankingCard extends HTMLElement {
       refresh.addEventListener("click", () => void this.recalculate(true));
       toolbar.append(button, refresh);
       card.append(toolbar);
-      if (this.retailers.length) card.append(this.retailerFilter());
+      if (this.retailers.length)
+        card.append(this.retailerFilter(result, error));
       const status = element(
         "p",
         this.refreshing
@@ -586,7 +599,7 @@ class RankingCard extends HTMLElement {
           card.append(
             element(
               "p",
-              "No retailers selected. Select retailers and recalculate to see offers.",
+              "No retailers selected. Select retailers and apply the filter to see offers.",
             ),
           );
         } else {

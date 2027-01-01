@@ -258,6 +258,90 @@ test("shows more already-ranked offers without another ranking call", async () =
   assert.equal(calls, 1);
 });
 
+test("applying retailer filters repopulates 15 offers without recalculating", async () => {
+  const { registry } = setup();
+  let calls = 0;
+  const offers = Array.from({ length: 36 }, (_, index) => {
+    const keep = index >= 18;
+    return {
+      brand: keep ? "keep" : "remove",
+      brandName: keep ? "Keep retailer" : "Remove retailer",
+      displayName: `Offer ${index + 1}`,
+      import_cost_aud: "1.00",
+      supply_cost_aud: "2.00",
+      feed_in_credit_aud: "0.00",
+      net_cost_aud: "3.00",
+    };
+  });
+  const card = cardFor(registry, admin, async () => {
+    calls += 1;
+    return {
+      response: {
+        postcode: "3000",
+        distributor: "CITIPOWER",
+        computed_at: "2026-01-10T08:00:00Z",
+        history: {
+          first_day: "2026-01-01",
+          last_day: "2026-01-01",
+          days_priced: 1,
+          import_kwh: "12",
+          export_kwh: "0",
+        },
+        ranked: offers,
+      },
+    };
+  });
+  await settle();
+
+  const knownOffers = () =>
+    findElements(
+      card.shadowRoot,
+      (node) =>
+        node.tag === "section" &&
+        node.children[0]?.textContent === "Known eligibility checks met",
+    )[0];
+  const offerRows = (section) =>
+    section.children
+      .find((node) => node.className === "scroll")
+      .children[0].children.find((node) => node.tag === "tbody").children;
+
+  const more = knownOffers().children.find(
+    (node) => node.textContent === "Show 15 more",
+  );
+  await more.listeners.click[0]();
+  assert.equal(offerRows(knownOffers()).length, 30);
+
+  const picker = findElements(
+    card.shadowRoot,
+    (node) => node.className === "retailer-picker",
+  )[0];
+  const removeRetailer = findElements(
+    picker,
+    (node) => node.tag === "label",
+  ).find((label) => label.children[1].textContent === "Remove retailer");
+  const checkbox = removeRetailer.children[0];
+  checkbox.checked = false;
+  checkbox.listeners.change[0]();
+  const apply = findElements(
+    picker,
+    (node) => node.tag === "button" && node.textContent === "Apply filter",
+  )[0];
+  assert.equal(apply.disabled, false);
+  apply.listeners.click[0]();
+
+  const refreshed = knownOffers();
+  const rows = offerRows(refreshed);
+  assert.equal(rows.length, 15);
+  assert.ok(
+    rows.every((row) => row.children[1].text.includes("Keep retailer")),
+  );
+  assert.equal(
+    refreshed.children.find((node) => node.tag === "button").textContent,
+    "Show 3 more",
+  );
+  assert.equal(calls, 1);
+});
+
 test("loads CDR plan detail on demand and renders data as text with full JSON", async () => {
   const { registry } = setup();
   const calls = [];
