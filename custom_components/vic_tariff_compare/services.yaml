@@ -48,4 +48,10 @@ rank_import_costs:
   description: Apply currently advertised usage rates to recorded grid imports. Excludes supply charges, feed-in credits, discounts, and other fees.
 rank_net_costs:
   name: Rank electricity offers by net cost
-  description: Compare grid import and daily supply charges less feed-in credits over complete days of recorded history. Excludes discounts and other fees.
+  description: Compare grid import and daily supply charges less feed-in credits over complete days of recorded history. Set prefer_cached to reuse a matching ranking; otherwise recalculate. Excludes discounts and other fees.
+  fields:
+    prefer_cached:
+      name: Prefer cached ranking
+      description: Return a matching ranking saved within the last 24 hours instead of recalculating it.
+      selector:
+        boolean:
