@@ -179,6 +179,16 @@ class EnergySourceTests(unittest.TestCase):
 
         self.assertEqual(result, [(3600, Decimal("1.5"))])
 
+    def test_recorder_display_units_override_statistics_metadata_units(self):
+        unit = sources.statistics_result_unit("kWh", "Wh")
+        readings = [(unit, [{"start": 0, "sum": 0}, {"start": 3600, "sum": 1000}])]
+
+        self.assertEqual(
+            sources.aggregate_hourly_energy(readings, 3600, 7200),
+            [(3600, Decimal(1))],
+        )
+        self.assertEqual(sources.statistics_result_unit("kWh", None), "kWh")
+
     def test_sums_four_exclusive_utility_meter_buckets_and_keeps_inactive_ones_zero(self):
         readings = [
             ("kWh", [{"start": stamp, "sum": value} for stamp, value in values])

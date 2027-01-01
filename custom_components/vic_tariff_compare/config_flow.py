@@ -17,6 +17,7 @@ from .energy_sources import (
     aggregate_hourly_energy,
     configured_grid_connections,
     selected_grid_connection_ids,
+    statistics_result_unit,
     statistics_for_connections,
 )
 from .location import suggest_location
@@ -340,18 +341,22 @@ class VicTariffCompareConfigFlow(ConfigFlow, domain=DOMAIN):
         selected = {key: _as_list(value) for key in SENSOR_FIELDS if (value := self._draft.get(key))}
         statistic_ids = {statistic_id for values in selected.values() for statistic_id in values}
         start, end = window(dt_util.utcnow())
+        metadata = await get_instance(self.hass).async_add_executor_job(lambda: get_metadata(self.hass, statistic_ids=statistic_ids))
         rows = await get_instance(self.hass).async_add_executor_job(
             statistics_during_period, self.hass, start - timedelta(hours=1), end, statistic_ids, "hour", None, {"sum", "mean"}
         )
-        metadata = await get_instance(self.hass).async_add_executor_job(lambda: get_metadata(self.hass, statistic_ids=statistic_ids))
         hours = {}
         for key, ids in selected.items():
             kind = SENSOR_FIELDS[key]
             if kind == "energy":
-                readings = [
-                    (metadata.get(statistic_id, (None, {}))[1].get("unit_of_measurement"), rows.get(statistic_id, []))
-                    for statistic_id in ids
-                ]
+                readings = []
+                for statistic_id in ids:
+                    state = self.hass.states.get(statistic_id)
+                    unit = statistics_result_unit(
+                        metadata.get(statistic_id, (None, {}))[1].get("unit_of_measurement"),
+                        state.attributes.get("unit_of_measurement") if state else None,
+                    )
+                    readings.append((unit, rows.get(statistic_id, [])))
                 if all(unit in UNITS["energy"] for unit, _ in readings):
                     intervals = await get_instance(self.hass).async_add_executor_job(
                         aggregate_hourly_energy,

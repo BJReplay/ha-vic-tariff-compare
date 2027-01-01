@@ -1,4 +1,5 @@
 """Home Assistant action for refreshing the offline distributor map."""
+
 from __future__ import annotations
 
 import asyncio
@@ -41,16 +42,20 @@ def async_setup_boundary_actions(hass):
             try:
                 raw, count = await async_download(async_get_clientsession(hass))
                 size, distributor = await hass.async_add_executor_job(
-                    save_and_lookup, raw, count, hass.config.latitude, hass.config.longitude,
+                    save_and_lookup,
+                    raw,
+                    count,
+                    hass.config.latitude,
+                    hass.config.longitude,
                 )
             except (ClientError, TimeoutError, OSError, ValueError) as err:
                 _LOGGER.warning("Distributor boundary refresh failed: %s", err)
-                raise HomeAssistantError(
-                    "Could not download or install distributor boundaries. Check Home Assistant logs."
-                ) from err
+                raise HomeAssistantError("Could not download or install distributor boundaries. Check Home Assistant logs.") from err
         return {"feature_count": size, "suggested_distributor": distributor}
 
     hass.services.async_register(
-        DOMAIN, "download_distributor_boundaries", handle_download,
+        DOMAIN,
+        "download_distributor_boundaries",
+        handle_download,
         supports_response=SupportsResponse.OPTIONAL,
     )

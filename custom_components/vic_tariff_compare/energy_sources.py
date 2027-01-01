@@ -123,6 +123,11 @@ def configured_statistics(
     return tuple(result)
 
 
+def statistics_result_unit(metadata_unit: str | None, entity_unit: str | None) -> str | None:
+    """Return the unit Recorder uses for rows when it converts to the entity unit."""
+    return entity_unit or metadata_unit
+
+
 def aggregate_hourly_energy(
     readings: Iterable[tuple[str | None, list[dict[str, Any]]]],
     start: int,
