@@ -1,7 +1,9 @@
 """Offline lookup against optional WGS84 GeoJSON data files."""
+
 import json
 from functools import lru_cache
 from pathlib import Path
+
 
 @lru_cache(maxsize=2)
 def _features(name):
@@ -11,6 +13,7 @@ def _features(name):
     except (OSError, ValueError, KeyError, TypeError):
         return []
 
+
 def _ring(point, ring):
     """Return 0 outside, 1 inside, 2 on a boundary."""
     x, y = point
@@ -19,12 +22,12 @@ def _ring(point, ring):
         ax, ay = a[:2]
         bx, by = b[:2]
         cross = (x - ax) * (by - ay) - (y - ay) * (bx - ax)
-        if (abs(cross) <= 1e-12 and min(ax, bx) <= x <= max(ax, bx)
-                and min(ay, by) <= y <= max(ay, by)):
+        if abs(cross) <= 1e-12 and min(ax, bx) <= x <= max(ax, bx) and min(ay, by) <= y <= max(ay, by):
             return 2
         if (ay > y) != (by > y) and x < ax + (y - ay) * (bx - ax) / (by - ay):
             inside = not inside
     return int(inside)
+
 
 def _lookup(name, field, point):
     matches = set()
@@ -49,6 +52,7 @@ def _lookup(name, field, point):
         except (TypeError, ValueError, KeyError, IndexError):
             continue
     return next(iter(matches)) if len(matches) == 1 else None
+
 
 def suggest_location(latitude, longitude):
     point = (longitude, latitude)

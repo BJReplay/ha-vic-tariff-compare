@@ -1,11 +1,9 @@
 """Run from the extracted ZIP root: python -m unittest discover -s tests -v."""
 import importlib
-from pathlib import Path
 import sys
 import types
 import unittest
-from collections import Counter
-from urllib.parse import urlsplit
+from pathlib import Path
 
 root = Path(__file__).resolve().parents[1] / "custom_components" / "vic_tariff_compare"
 package = types.ModuleType("catalogue_test_package")
@@ -13,7 +11,7 @@ package.__path__ = [str(root)]
 sys.modules[package.__name__] = package
 if "aiohttp" not in sys.modules:
     try:
-        import aiohttp
+        import aiohttp  # pyright: ignore[reportMissingImports]
     except ImportError:
         # Network transport is replaced in these tests; no dependency needed.
         sys.modules["aiohttp"] = types.ModuleType("aiohttp")

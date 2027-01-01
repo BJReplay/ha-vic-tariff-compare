@@ -1,17 +1,17 @@
 """Offline tests for import tariff replay and ranking."""
-from datetime import datetime, timezone
-from decimal import Decimal
 import importlib.util
-from pathlib import Path
 import unittest
+from datetime import UTC, datetime
+from decimal import Decimal
+from pathlib import Path
 
 spec = importlib.util.spec_from_file_location('import_pricing', Path(__file__).resolve().parents[1] / 'custom_components/vic_tariff_compare/import_pricing.py')
-pricing = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(pricing)
+pricing = importlib.util.module_from_spec(spec) # pyright: ignore[reportArgumentType]
+spec.loader.exec_module(pricing) # pyright: ignore[reportOptionalMemberAccess]
 
 
 def stamp(value):
-    return int(datetime.fromisoformat(value).replace(tzinfo=timezone.utc).timestamp())
+    return int(datetime.fromisoformat(value).replace(tzinfo=UTC).timestamp())
 
 
 def flat(price='0.25'):
@@ -38,7 +38,7 @@ def offer(key, detail, status='no_restrictions_reported', stale=False, geography
 class ImportPricingTests(unittest.TestCase):
     def test_recorder_wh_gap_and_decrease(self):
         rows = [{'start': h * 3600, 'sum': kwh} for h, kwh in [(0, 100), (1, 1100), (3, 5000), (4, 4900), (5, 5400)]]
-        self.assertEqual(pricing.hourly_import(rows, 'Wh', 3600, 21600), [(3600, Decimal('1')), (18000, Decimal('0.5'))])
+        self.assertEqual(pricing.hourly_import(rows, 'Wh', 3600, 21600), [(3600, Decimal(1)), (18000, Decimal('0.5'))])
 
     def test_duplicate_and_nonfinite_samples_are_not_bridged(self):
         rows = [{'start': h * 3600, 'sum': value} for h, value in [(0, 1), (1, 2), (1, 2), (2, 3), (3, float('nan')), (4, 10), (5, 11)]]

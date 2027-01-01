@@ -2,14 +2,14 @@
 
 import asyncio
 import logging
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
-from homeassistant.components.recorder import get_instance
-from homeassistant.components.recorder.statistics import get_metadata, statistics_during_period
-from homeassistant.core import SupportsResponse, callback
-from homeassistant.exceptions import HomeAssistantError, Unauthorized
-from homeassistant.util import dt as dt_util
+from homeassistant.components.recorder import get_instance  # pyright: ignore[reportMissingImports]
+from homeassistant.components.recorder.statistics import get_metadata, statistics_during_period  # pyright: ignore[reportMissingImports]
+from homeassistant.core import SupportsResponse, callback  # pyright: ignore[reportMissingImports]
+from homeassistant.exceptions import HomeAssistantError, Unauthorized  # pyright: ignore[reportMissingImports]
+from homeassistant.util import dt as dt_util  # pyright: ignore[reportMissingImports]
 
 from .catalogue import public_offer
 from .const import DOMAIN
@@ -43,7 +43,7 @@ def _read(hass, statistics, start, end):
 
 
 def _iso(stamp):
-    return datetime.fromtimestamp(stamp, timezone.utc).isoformat()
+    return datetime.fromtimestamp(stamp, UTC).isoformat()
 
 
 def _compare(snapshot, config, intervals, now, runtime_problem):

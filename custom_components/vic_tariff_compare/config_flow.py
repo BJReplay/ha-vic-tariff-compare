@@ -1,27 +1,31 @@
 """Native setup and reconfiguration for Victorian Tariff Compare."""
 
 from __future__ import annotations
-from datetime import datetime, timedelta, timezone
+
 import logging
 import re
+from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
-import voluptuous as vol
-from homeassistant.components.energy import async_get_manager
-from homeassistant.components.recorder import get_instance
-from homeassistant.components.recorder.statistics import get_metadata, statistics_during_period
-from homeassistant.config_entries import ConfigFlow
-from homeassistant.helpers import entity_registry as er, selector as sel
-from homeassistant.util import dt as dt_util
+
+import voluptuous as vol  # pyright: ignore[reportMissingImports]
+from homeassistant.components.energy import async_get_manager  # pyright: ignore[reportMissingImports]
+from homeassistant.components.recorder import get_instance  # pyright: ignore[reportMissingImports]
+from homeassistant.components.recorder.statistics import get_metadata, statistics_during_period  # pyright: ignore[reportMissingImports]
+from homeassistant.config_entries import ConfigFlow  # pyright: ignore[reportMissingImports]
+from homeassistant.helpers import entity_registry as er  # pyright: ignore[reportMissingImports]
+from homeassistant.helpers import selector as sel  # pyright: ignore[reportMissingImports]
+from homeassistant.util import dt as dt_util  # pyright: ignore[reportMissingImports]
+
+from .const import DOMAIN
 from .coverage import joint_coverage, usable_hours, window
 from .energy_sources import (
     aggregate_hourly_energy,
     configured_grid_connections,
     selected_grid_connection_ids,
-    statistics_result_unit,
     statistics_for_connections,
+    statistics_result_unit,
 )
 from .location import suggest_location
-from .const import DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
 NETWORKS = {
@@ -60,7 +64,7 @@ def _pick(kind):
 
 
 def _local(timestamp):
-    return datetime.fromtimestamp(timestamp, timezone.utc).astimezone(LOCAL_TZ).isoformat(timespec="minutes")
+    return datetime.fromtimestamp(timestamp, UTC).astimezone(LOCAL_TZ).isoformat(timespec="minutes")
 
 
 def _as_list(value):
@@ -69,7 +73,7 @@ def _as_list(value):
     return [value] if value else []
 
 
-class VicTariffCompareConfigFlow(ConfigFlow, domain=DOMAIN):
+class VicTariffCompareConfigFlow(ConfigFlow, domain=DOMAIN):  # pyright: ignore[reportGeneralTypeIssues, reportCallIssue]
     """Collect household location and energy statistics sources."""
 
     VERSION = 1
@@ -108,6 +112,7 @@ class VicTariffCompareConfigFlow(ConfigFlow, domain=DOMAIN):
         return value
 
     async def async_step_reconfigure(self, user_input=None):
+        """Restore saved selections and start the reconfiguration flow."""
         self._entry = self._get_reconfigure_entry()
         self._draft = dict(self._entry.data)
         for key in SENSOR_FIELDS:
@@ -116,6 +121,7 @@ class VicTariffCompareConfigFlow(ConfigFlow, domain=DOMAIN):
         return await self.async_step_user(user_input)
 
     async def async_step_user(self, user_input=None):
+        """Collect the Victorian supply postcode and distributor."""
         if self._entry is None:
             await self.async_set_unique_id("home")
             self._abort_if_unique_id_configured()
@@ -144,6 +150,7 @@ class VicTariffCompareConfigFlow(ConfigFlow, domain=DOMAIN):
         )
 
     async def async_step_source(self, user_input=None):
+        """Choose Energy Dashboard sources or manual sensor selection."""
         if user_input is not None:
             mode = user_input["energy_source_mode"]
             if mode != self._draft.get("energy_source_mode"):
@@ -164,6 +171,7 @@ class VicTariffCompareConfigFlow(ConfigFlow, domain=DOMAIN):
         return configured_grid_connections(manager.data or {})
 
     async def async_step_energy_dashboard(self, user_input=None):
+        """Select grid connections configured in the Energy Dashboard."""
         errors = {}
         if user_input is not None and "source_action" in user_input:
             if user_input["source_action"] == "manual":
@@ -233,6 +241,7 @@ class VicTariffCompareConfigFlow(ConfigFlow, domain=DOMAIN):
         return self._form("energy_dashboard", fields, errors, values)
 
     async def async_step_sensors(self, user_input=None):
+        """Collect the manual grid import sensor and export mode."""
         errors = {}
         if user_input is not None:
             errors = await self._validate({"grid_import": user_input["grid_import"]})
@@ -253,6 +262,7 @@ class VicTariffCompareConfigFlow(ConfigFlow, domain=DOMAIN):
         )
 
     async def async_step_export(self, user_input=None):
+        """Select and validate the manual grid export sensor."""
         errors = {}
         if user_input is not None:
             export = user_input["grid_export"]
@@ -265,6 +275,7 @@ class VicTariffCompareConfigFlow(ConfigFlow, domain=DOMAIN):
         return self._form("export", {vol.Required("grid_export"): _pick("energy")}, errors, self._draft | (user_input or {}))
 
     async def async_step_equipment(self, user_input=None):
+        """Collect battery and EV ownership declarations."""
         fields = {
             vol.Required("has_battery", default="unknown"): _choices(PRESENCE),
             vol.Required("has_ev", default="unknown"): _choices(PRESENCE),
@@ -281,6 +292,7 @@ class VicTariffCompareConfigFlow(ConfigFlow, domain=DOMAIN):
         return self._form("equipment", fields, values=self._draft)
 
     async def async_step_equipment_sensors(self, user_input=None):
+        """Select optional battery and EV telemetry sensors."""
         fields = {
             k: kind for k, kind in DEVICE_FIELDS.items() if self._draft["has_battery" if k.startswith("battery_") else "has_ev"] == "yes"
         }
@@ -375,6 +387,7 @@ class VicTariffCompareConfigFlow(ConfigFlow, domain=DOMAIN):
         return grid, [self._draft[k] for k in DEVICE_FIELDS if k in hours and not hours[k]]
 
     async def async_step_review(self, user_input=None):
+        """Review the configured sources and confirm the integration setup."""
         if user_input and user_input["review_action"] == "edit":
             self._review = None
             return await self.async_step_source()

@@ -1,22 +1,24 @@
 """Run the Victorian Tariff Compare catalogue outside the config flow."""
+
 from __future__ import annotations
 
 import asyncio
-from datetime import datetime, timedelta, timezone
 import logging
+from datetime import UTC, datetime, timedelta
 
-import voluptuous as vol
-from homeassistant.core import SupportsResponse
-from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
-from homeassistant.helpers.event import async_track_time_interval
-from homeassistant.helpers.storage import Store
+import voluptuous as vol  # pyright: ignore[reportMissingImports]
+from homeassistant.core import SupportsResponse  # pyright: ignore[reportMissingImports]
+from homeassistant.exceptions import HomeAssistantError  # pyright: ignore[reportMissingImports]
+from homeassistant.helpers.aiohttp_client import async_get_clientsession  # pyright: ignore[reportMissingImports]
+from homeassistant.helpers.event import async_track_time_interval  # pyright: ignore[reportMissingImports]
+from homeassistant.helpers.storage import Store  # pyright: ignore[reportMissingImports]
 
 from .boundary_actions import async_setup_boundary_actions
 from .catalogue import Client, public_offer, refresh
 from .const import DOMAIN
 from .dashboard_strategy import async_register_dashboard, async_remove_dashboard_resource
 from .eligibility import location_match
+from .history_cache import HourlyHistoryCache
 from .import_actions import async_setup_import_actions
 
 _LOGGER = logging.getLogger(__name__)
@@ -28,6 +30,8 @@ class CatalogueRuntime:
         self.config = dict(entry.data)
         self.location = [self.config["postcode"], self.config["distributor"]]
         self.store = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}")
+        self.history_store = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.history")
+        self.history_cache = HourlyHistoryCache(self.history_store)
         self.client = Client(async_get_clientsession(hass))
         self.snapshot = None
         self.problem = None
@@ -35,6 +39,7 @@ class CatalogueRuntime:
         self.last_started = None
 
     def start(self):
+        """Start a rate-limited background catalogue refresh."""
         if self.task and not self.task.done():
             return False
         now = asyncio.get_running_loop().time()
@@ -51,21 +56,21 @@ class CatalogueRuntime:
                 stored = await self.store.async_load()
                 if isinstance(stored, dict) and stored.get("location") == self.location:
                     self.snapshot = stored
-            self.snapshot = await refresh(self.client, self.config, self.snapshot)
+            self.snapshot = await refresh(self.client, self.config, self.snapshot) # pyright: ignore[reportGeneralTypeIssues]
             await self.store.async_save(self.snapshot)
         except Exception:
             self.problem = "Catalogue refresh or local cache failed; check Home Assistant logs."
             _LOGGER.exception("Unable to update tariff catalogue")
 
     def result(self, data):
+        """Return the requested filtered and paginated catalogue view."""
         snapshot = self.snapshot or {}
         busy = self.task is not None and not self.task.done()
         issues = list(snapshot.get("issues", []))
         if self.problem:
             issues.append(self.problem)
-        now = datetime.now(timezone.utc)
-        old = (now - datetime.fromisoformat(snapshot["last_attempt"]) > timedelta(hours=25)
-               if snapshot.get("last_attempt") else False)
+        now = datetime.now(UTC)
+        old = now - datetime.fromisoformat(snapshot["last_attempt"]) > timedelta(hours=25) if snapshot.get("last_attempt") else False
         if old:
             issues.append("Last catalogue attempt is more than 25 hours old.")
         offers = []
@@ -76,9 +81,8 @@ class CatalogueRuntime:
             if location_match({**summary, **detail}, *self.location, now=now) == "excluded":
                 continue
             row = {**item, "stale": item["stale"] or old or bool(self.problem)}
-            if row["geography"] == "match" and not row["stale"]:
-                if brand := summary.get("brandName") or summary.get("brand"):
-                    matching_brands.add(brand)
+            if row["geography"] == "match" and not row["stale"] and (brand := summary.get("brandName") or summary.get("brand")):
+                matching_brands.add(brand)
             if data.get("brand") and data["brand"] != summary.get("brand"):
                 continue
             if data.get("plan_id") and data["plan_id"] != summary.get("planId"):
@@ -88,12 +92,26 @@ class CatalogueRuntime:
                 continue
             offers.append(offer)
         offset, limit = data.get("offset", 0), data.get("limit", 25)
-        state = ("refreshing" if busy else "failed" if self.problem and not snapshot else
-                 "partial" if issues else "ready" if snapshot else "not_started")
-        return {"status": state, "last_attempt": snapshot.get("last_attempt"),
-                "issues": issues, "matching_brands": sorted(matching_brands), "count": len(offers),
-                "offers": offers[offset:offset + limit],
-                "next_offset": offset + limit if offset + limit < len(offers) else None}
+        state = (
+            "refreshing"
+            if busy
+            else "failed"
+            if self.problem and not snapshot
+            else "partial"
+            if issues
+            else "ready"
+            if snapshot
+            else "not_started"
+        )
+        return {
+            "status": state,
+            "last_attempt": snapshot.get("last_attempt"),
+            "issues": issues,
+            "matching_brands": sorted(matching_brands),
+            "count": len(offers),
+            "offers": offers[offset : offset + limit],
+            "next_offset": offset + limit if offset + limit < len(offers) else None,
+        }
 
 
 async def async_setup(hass, config):
@@ -115,16 +133,25 @@ async def async_setup(hass, config):
     async def handle_get(call):
         return runtime().result(call.data)
 
-    hass.services.async_register(DOMAIN, "refresh_catalogue", handle_refresh,
-                                 schema=vol.Schema({}), supports_response=SupportsResponse.OPTIONAL)
-    hass.services.async_register(DOMAIN, "get_catalogue", handle_get, supports_response=SupportsResponse.ONLY,
-                                 schema=vol.Schema({
-        vol.Optional("offset", default=0): vol.All(int, vol.Range(min=0)),
-        vol.Optional("limit", default=25): vol.All(int, vol.Range(min=1, max=100)),
-        vol.Optional("brand"): str, vol.Optional("plan_id"): str,
-        vol.Optional("eligibility"): vol.In(["no_restrictions_reported", "known_checks_met", "needs_review", "not_eligible"]),
-        vol.Optional("include_detail", default=False): bool,
-    }))
+    hass.services.async_register(
+        DOMAIN, "refresh_catalogue", handle_refresh, schema=vol.Schema({}), supports_response=SupportsResponse.OPTIONAL
+    )
+    hass.services.async_register(
+        DOMAIN,
+        "get_catalogue",
+        handle_get,
+        supports_response=SupportsResponse.ONLY,
+        schema=vol.Schema(
+            {
+                vol.Optional("offset", default=0): vol.All(int, vol.Range(min=0)),
+                vol.Optional("limit", default=25): vol.All(int, vol.Range(min=1, max=100)),
+                vol.Optional("brand"): str,
+                vol.Optional("plan_id"): str,
+                vol.Optional("eligibility"): vol.In(["no_restrictions_reported", "known_checks_met", "needs_review", "not_eligible"]),
+                vol.Optional("include_detail", default=False): bool,
+            }
+        ),
+    )
     return True
 
 
@@ -151,5 +178,6 @@ async def async_unload_entry(hass, entry):
 
 async def async_remove_entry(hass, entry):
     await Store(hass, 1, f"{DOMAIN}.{entry.entry_id}").async_remove()
+    await Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.history").async_remove()
     if not any(other.entry_id != entry.entry_id for other in hass.config_entries.async_entries(DOMAIN)):
         await async_remove_dashboard_resource(hass)
