@@ -9,6 +9,21 @@
           "distributor": "Electricity distributor"
         }
       },
+      "source": {
+        "title": "Choose grid energy source",
+        "description": "Use the Energy Dashboard's configured grid connections to sum their Recorder statistics, or select individual sensors manually.",
+        "data": {
+          "energy_source_mode": "Grid energy source"
+        }
+      },
+      "energy_dashboard": {
+        "title": "Choose Energy Dashboard grid connections",
+        "description": "All configured connections are selected by default. Each connection keeps its import and export meters paired; select only distinct, additive energy buckets because overlapping connections are summed more than once. Power and cost settings are not used. Missing Recorder readings are not treated as zero.",
+        "data": {
+          "energy_dashboard_connections": "Grid connections",
+          "source_action": "Energy Dashboard is unavailable or has no supported grid import. Choose an action"
+        }
+      },
       "sensors": {
         "title": "Choose grid energy sensors",
         "description": "Use cumulative grid energy in Wh or kWh, not instantaneous power or total household consumption.",
@@ -57,7 +72,11 @@
       "invalid_energy": "Use a cumulative Wh or kWh sensor with compatible Recorder statistics.",
       "invalid_power": "Use a W or kW measurement sensor with compatible Recorder statistics.",
       "duplicate_sensor": "Choose a different sensor for this role.",
-      "recorder_unavailable": "Recorder statistics could not be read. Try again."
+      "invalid_energy_connection": "Select at least one current Energy Dashboard connection with a grid import meter.",
+      "duplicate_energy_connection": "Choose each Energy Dashboard connection only once and avoid duplicate import/export statistics.",
+      "recorder_unavailable": "Recorder statistics could not be read. Try again.",
+      "energy_unavailable": "Energy Dashboard configuration could not be read. Retry or switch to manual sensor selection.",
+      "energy_not_configured": "No supported grid import meter is configured in the Energy Dashboard. Retry or switch to manual sensor selection."
     },
     "abort": {
       "already_configured": "This Home Assistant instance already has a comparison setup. Use Reconfigure to edit it.",
