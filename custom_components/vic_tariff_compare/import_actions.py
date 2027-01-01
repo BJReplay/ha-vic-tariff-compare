@@ -15,7 +15,7 @@ from .catalogue import public_offer
 from .const import DOMAIN
 from .coverage import window
 from .eligibility import location_match
-from .energy_sources import aggregate_hourly_energy
+from .energy_sources import aggregate_hourly_energy, statistics_result_unit
 from .import_pricing import HOUR, Unsupported, rank_import
 from .net_actions import _statistics, async_setup_net_actions
 
@@ -27,9 +27,19 @@ def _read(hass, statistics, start, end):
     statistic_ids = set(statistics)
     metadata = get_metadata(hass, statistic_ids=statistic_ids)
     rows = statistics_during_period(hass, start - timedelta(hours=1), end, statistic_ids, "hour", None, {"sum"})
-    return [
-        (metadata.get(statistic_id, (None, {}))[1].get("unit_of_measurement"), rows.get(statistic_id, [])) for statistic_id in statistics
-    ]
+    readings = []
+    for statistic_id in statistics:
+        state = hass.states.get(statistic_id)
+        readings.append(
+            (
+                statistics_result_unit(
+                    metadata.get(statistic_id, (None, {}))[1].get("unit_of_measurement"),
+                    state.attributes.get("unit_of_measurement") if state else None,
+                ),
+                rows.get(statistic_id, []),
+            )
+        )
+    return readings
 
 
 def _iso(stamp):
