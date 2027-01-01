@@ -103,6 +103,28 @@ class EnergySourceTests(unittest.TestCase):
             {("off_import", "off_export"), ("shoulder_import", "shoulder_export")},
         )
 
+    def test_legacy_unified_grid_sources_are_discovered(self):
+        connections = sources.configured_grid_connections(
+            {
+                "energy_sources": [
+                    {"type": "grid", "stat_energy_from": "off_import", "stat_energy_to": "off_export", "name": "Off Peak"},
+                    {"type": "grid", "stat_energy_from": "shoulder_import", "stat_energy_to": "shoulder_export", "name": "Shoulder"},
+                    {"type": "grid", "stat_energy_from": "peak_import", "stat_energy_to": "peak_export", "name": "Peak"},
+                    {"type": "grid", "stat_energy_from": "daily_import", "stat_energy_to": "super_export", "name": "Daily Charge / Super"},
+                ]
+            }
+        )
+
+        self.assertEqual(
+            {(item["name"], item["grid_import"], item["grid_export"]) for item in connections.values()},
+            {
+                ("Off Peak", "off_import", "off_export"),
+                ("Shoulder", "shoulder_import", "shoulder_export"),
+                ("Peak", "peak_import", "peak_export"),
+                ("Daily Charge / Super", "daily_import", "super_export"),
+            },
+        )
+
     def test_deduplicates_identical_grid_connections(self):
         connections = sources.configured_grid_connections(
             {

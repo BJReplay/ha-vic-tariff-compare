@@ -38,6 +38,14 @@ def configured_grid_connections(data: Mapping[str, Any]) -> dict[str, dict[str, 
     for source in data.get("energy_sources", []):
         if source.get("type") != "grid":
             continue
+        if "flow_from" not in source and "flow_to" not in source:
+            add(
+                source.get("stat_energy_from"),
+                source.get("stat_energy_to"),
+                source.get("name"),
+                f"Grid connection {fallback_index + 1}",
+            )
+            continue
         imports = source.get("flow_from", [])
         exports = source.get("flow_to", [])
         count = max(len(imports), len(exports))
