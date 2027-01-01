@@ -4,7 +4,6 @@ Compare publicly advertised Victorian residential electricity offers against the
 
 Hit the star button if you like it.
 
-
 [![Marketplace](https://img.shields.io/badge/HACS-custom-blue.svg?style=for-the-badge&logo=homeassistant&logoColor=white&color=0A84FF)](https://hacs.xyz/docs/marketplace/)
 [![Victoria region](https://img.shields.io/badge/Region-Victoria-0A84FF?style=for-the-badge)](https://compare.energy.vic.gov.au/)
 ![Cloud polling](https://img.shields.io/badge/IoT%20Class-cloud_polling-1f6feb?style=for-the-badge)
@@ -22,10 +21,10 @@ Hit the star button if you like it.
 
 1. In HACS, add `BJReplay/ha-vic-tariff-compare` as a custom repository in the **Integration** category, then install **Victorian Tariff Compare** from an available version. To test a branch before it is merged or released, use the manual installation below.
 2. For manual installation, copy the repository’s `custom_components/vic_tariff_compare/` directory to `/config/custom_components/vic_tariff_compare/`. When updating, retain any existing `data/` boundary files. Restart Home Assistant.
-3. Open **Settings → Devices & services → Add integration → Victorian Tariff Compare**. Confirm the Victorian supply postcode and the **distributor on your bill**, not the retailer. Choose a cumulative grid import energy sensor and either a cumulative grid export energy sensor or explicit **This property does not export** mode. Use **Reconfigure** to change those settings later.
+3. Open **Settings → Devices & services → Add integration → Victorian Tariff Compare**. Confirm the Victorian supply postcode and the **distributor on your bill**, not the retailer. Choose either the Energy Dashboard's configured grid connections or manual sensor selection. Energy Dashboard mode selects all configured connections by default and keeps each connection's import/export pair together. It sums selected energy deltas, so select distinct, additive buckets only; overlapping summary meters would be counted twice. Power and cost settings are not used. Manual mode accepts a cumulative grid import sensor and either a cumulative grid export sensor or explicit **This property does not export** mode. Use **Reconfigure** to change those settings later.
 4. Optionally declare battery/EV ownership and select equipment sensors. Future releases will be able to use these for filtering and analysis.  Ownership and telemetry are independent: a battery or EV can be declared without sensors. Battery charge/discharge energy, battery power, EV charger energy, and EV charger power are optional. They are not added to grid use or used to shorten the grid history window. The energy calculation does not infer export from solar production, equipment power, or state of charge.
 
-Grid sensors need Recorder hourly cumulative energy statistics (`sum` in Wh or kWh). Compatible sensors can be saved before history accumulates. The setup review describes the available hourly history; the net ranking further requires complete Melbourne calendar days.
+Selected grid statistics need Recorder hourly cumulative energy statistics (`sum` in Wh or kWh). Energy Dashboard mode supports entity-backed and external statistic IDs recognized by Recorder metadata. An unchanged cumulative reading for an inactive utility-meter tariff bucket contributes a zero delta; a genuinely missing Recorder reading is not assumed to be zero. The setup review describes available common hourly history; the net ranking further requires complete Victorian local calendar days.
 
 ## Add the dashboard
 
