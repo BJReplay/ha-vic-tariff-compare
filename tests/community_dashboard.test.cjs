@@ -170,6 +170,61 @@ test("prefers the saved ranking on open and recalculates only on request", async
   assert.equal(calls, 2);
 });
 
+test("separates catalogue route warnings from actual partial and stale data", async () => {
+  const { registry } = setup();
+  const card = cardFor(registry, admin, async () => ({
+    response: {
+      postcode: "3000",
+      distributor: "CITIPOWER",
+      computed_at: "2027-01-02T06:00:00Z",
+      catalogue_partial: false,
+      catalogue_stale: false,
+      catalogue_warnings: ["Snowy Energy: No product URI"],
+      history: {
+        first_day: "2027-01-01",
+        last_day: "2027-01-01",
+        days_priced: 1,
+        import_kwh: "1",
+        export_kwh: "0",
+      },
+      ranked: [],
+      eligibility_review: [],
+    },
+  }));
+  await settle();
+  assert.match(card.shadowRoot.text, /Catalogue discovery reported routes that could not be used/);
+  assert.match(card.shadowRoot.text, /does not mean successfully retrieved feeds are stale/);
+  assert.doesNotMatch(card.shadowRoot.text, /more than 25 hours old/);
+  assert.doesNotMatch(card.shadowRoot.text, /Some tariff feeds or plan details could not be retrieved/);
+});
+
+test("shows feed failures and age as distinct catalogue messages", async () => {
+  const { registry } = setup();
+  const card = cardFor(registry, admin, async () => ({
+    response: {
+      postcode: "3000",
+      distributor: "CITIPOWER",
+      computed_at: "2027-01-02T06:00:00Z",
+      catalogue_partial: true,
+      catalogue_stale: true,
+      catalogue_issues: ["https://retailer.example: HTTP 503"],
+      history: {
+        first_day: "2027-01-01",
+        last_day: "2027-01-01",
+        days_priced: 1,
+        import_kwh: "1",
+        export_kwh: "0",
+      },
+      ranked: [],
+      eligibility_review: [],
+    },
+  }));
+  await settle();
+  assert.match(card.shadowRoot.text, /Some tariff feeds or plan details could not be retrieved/);
+  assert.match(card.shadowRoot.text, /HTTP 503/);
+  assert.match(card.shadowRoot.text, /more than 25 hours old/);
+});
+
 test("non-admin does not call the action", async () => {
   const { registry } = setup();
   let calls = 0;

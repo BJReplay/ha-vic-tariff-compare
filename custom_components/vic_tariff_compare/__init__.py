@@ -74,8 +74,6 @@ class CatalogueRuntime:
             issues.append(self.problem)
         now = datetime.now(UTC)
         old = now - datetime.fromisoformat(snapshot["last_attempt"]) > timedelta(hours=25) if snapshot.get("last_attempt") else False
-        if old:
-            issues.append("Last catalogue attempt is more than 25 hours old.")
         offers = []
         matching_brands = set()
         for item in snapshot.get("offers", []):
@@ -109,7 +107,7 @@ class CatalogueRuntime:
             else "failed"
             if self.problem and not snapshot
             else "partial"
-            if issues
+            if issues or old
             else "ready"
             if snapshot
             else "not_started"
@@ -118,6 +116,8 @@ class CatalogueRuntime:
             "status": state,
             "last_attempt": snapshot.get("last_attempt"),
             "issues": issues,
+            "warnings": snapshot.get("warnings", []),
+            "stale": old,
             "matching_brands": sorted(matching_brands),
             "count": len(offers),
             "offers": offers[offset : offset + limit],

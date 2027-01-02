@@ -113,9 +113,9 @@ class Client:
         raise FeedError("Request failed")
 
     async def discover(self):
-        """Discover retailer product-base URIs and report incomplete discovery."""
+        """Discover product routes and note Register brands without usable URIs."""
         bases = {f"{AER}/{slug}" for slug in SEED}
-        issues = []
+        warnings = []
         try:
             rows = (await self._get(REGISTER, 2)).get("data")
             if not isinstance(rows, list) or not rows:
@@ -129,8 +129,8 @@ class Client:
                 bases.add(_base(row["productBaseUri"]))
             except (FeedError, ValueError) as exc:
                 name = row.get("brandName") if isinstance(row, dict) else None
-                issues.append(f"{name or 'Unnamed Register brand'}: {exc}")
-        return bases, issues
+                warnings.append(f"{name or 'Unnamed Register brand'}: {exc}")
+        return bases, warnings
 
     async def list_plans(self, base):
         """Fetch all current plan summaries from one product feed."""
@@ -189,9 +189,9 @@ async def refresh(client, config, old=None):
     now = datetime.now(UTC)
     stamp = now.timestamp()
     previous = old.get("feeds", {})
-    bases, notes = await client.discover()
-    issues = list(notes)
-    if notes:
+    bases, warnings = await client.discover()
+    issues = []
+    if warnings:
         bases |= set(previous)
 
     async def listing(base):
@@ -258,6 +258,7 @@ async def refresh(client, config, old=None):
         "details": details,
         "offers": offers,
         "issues": sorted(set(issues)),
+        "warnings": sorted(set(warnings)),
     }
 
 

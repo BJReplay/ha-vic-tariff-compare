@@ -59,6 +59,7 @@ def _aggregate_history(history, start, end):
 def _ranking_cache_key(snapshot, problem, config, history_key, now):
     return json.dumps(
         {
+            "ranking_version": 2,
             "catalogue_last_attempt": snapshot.get("last_attempt"),
             "catalogue_problem": problem,
             "configuration": config,
@@ -78,8 +79,6 @@ def _replay(snapshot, problem, config, readings, start, end, now):
     if problem:
         issues.append(problem)
     aged = now - datetime.fromisoformat(snapshot["last_attempt"]) > timedelta(hours=25)
-    if aged:
-        issues.append("Catalogue is older than 25 hours. Refresh it before ranking.")
     offers = []
     for row in snapshot["offers"]:
         summary = row["summary"]
@@ -108,7 +107,9 @@ def _replay(snapshot, problem, config, readings, start, end, now):
         "distributor": config["distributor"],
         "catalogue_last_attempt": snapshot["last_attempt"],
         "catalogue_partial": bool(issues),
+        "catalogue_stale": aged,
         "catalogue_issues": issues,
+        "catalogue_warnings": snapshot.get("warnings", []),
         "history": {
             "first_day": groups[0][0].isoformat(),
             "last_day": groups[-1][0].isoformat(),
