@@ -20,5 +20,5 @@
   "integration_type": "service",
   "iot_class": "cloud_polling",
   "issue_tracker": "https://ha-vic-tariff-compare/BJReplay/ha-vic-tariff-compare/issues",
-  "version": "0.2.29"
+  "version": "0.2.30"
 }

@@ -82,6 +82,7 @@ class DashboardTests(unittest.TestCase):
                 "postcode": "3000",
                 "distributor": "CITIPOWER",
                 "catalogue_partial": True,
+                "catalogue_stale": False,
                 "ranked": [{**row, "rank": n} for n in range(1, 13)],
                 "eligibility_review": [row] * 6,
                 "not_scored": [row] * 7,
@@ -106,5 +107,5 @@ class DashboardTests(unittest.TestCase):
         self.assertIn("<strong>55.00</strong>", table)
         coverage = self.card(1, status, attrs)
         self.assertIn("1 days omitted", coverage)
-        self.assertIn("Catalogue incomplete or stale", coverage)
+        self.assertIn("Some tariff feeds or plan details could not be retrieved", coverage)
         self.assertIn("Rate &lt; 1", self.card(3, status, attrs))

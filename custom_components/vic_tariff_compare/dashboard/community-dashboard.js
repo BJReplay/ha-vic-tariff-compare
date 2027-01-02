@@ -570,9 +570,28 @@ class RankingCard extends HTMLElement {
           card.append(warning);
         }
         if (result.catalogue_partial) {
+          const issues = Array.isArray(result.catalogue_issues)
+            ? result.catalogue_issues.slice(0, 3).join("; ")
+            : "";
           const warning = element(
             "p",
-            "Catalogue incomplete or stale. Not every advertised offer is represented.",
+            `Some tariff feeds or plan details could not be retrieved. Results may omit offers. ${issues}`,
+          );
+          warning.className = "notice warning";
+          card.append(warning);
+        }
+        if (result.catalogue_stale) {
+          const warning = element(
+            "p",
+            "Catalogue data is more than 25 hours old and may no longer be current.",
+          );
+          warning.className = "notice warning";
+          card.append(warning);
+        }
+        if (result.catalogue_warnings?.length) {
+          const warning = element(
+            "p",
+            `Catalogue discovery reported routes that could not be used; some offers may be missing. This does not mean successfully retrieved feeds are stale. ${result.catalogue_warnings.slice(0, 3).join("; ")}`,
           );
           warning.className = "notice warning";
           card.append(warning);

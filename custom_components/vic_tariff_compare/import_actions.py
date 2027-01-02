@@ -53,8 +53,6 @@ def _compare(snapshot, config, intervals, now, runtime_problem):
     issues = list(snapshot.get("issues", []))
     if runtime_problem:
         issues.append(runtime_problem)
-    if aged:
-        issues.append("Catalogue is older than 25 hours; refresh it before ranking.")
     offers = []
     for row in snapshot["offers"]:
         summary = row["summary"]
@@ -77,7 +75,9 @@ def _compare(snapshot, config, intervals, now, runtime_problem):
         **rank_import(offers, intervals),
         "catalogue_last_attempt": last_attempt.isoformat(),
         "catalogue_partial": bool(issues),
+        "catalogue_stale": aged,
         "catalogue_issues": issues,
+        "catalogue_warnings": snapshot.get("warnings", []),
     }
 
 

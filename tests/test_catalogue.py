@@ -144,11 +144,27 @@ class FeedTests(unittest.IsolatedAsyncioTestCase):
                 self.call = url, version
                 return {"data": [{"productBaseUri": c.AER + "/new-brand", "publicBaseUri": c.AER + "/wrong"}]}
         client = Register(None)
-        bases, issues = await client.discover()
+        bases, warnings = await client.discover()
         self.assertEqual(client.call, (c.REGISTER, 2))
         self.assertIn(c.AER + "/new-brand", bases)
         self.assertNotIn(c.AER + "/wrong", bases)
-        self.assertFalse(issues)
+        self.assertFalse(warnings)
+
+    async def test_register_route_notes_are_warnings_not_catalogue_failures(self):
+        warning = "Snowy Energy: No product URI"
+
+        class Fake:
+            async def discover(self):
+                return {BASE}, [warning]
+            async def list_plans(self, base):
+                return [PLAN]
+            async def detail(self, base, key):
+                return {**PLAN, "electricityContract": {}}
+
+        snapshot = await c.refresh(Fake(), CONFIG)
+        self.assertEqual(snapshot["warnings"], [warning])
+        self.assertEqual(snapshot["issues"], [])
+        self.assertFalse(snapshot["offers"][0]["stale"])
 
     async def test_fetch_only_candidates_and_reuse_cache(self):
         class Fake:
@@ -179,6 +195,7 @@ class FeedTests(unittest.IsolatedAsyncioTestCase):
         second = await c.refresh(f, CONFIG, first)
         self.assertTrue(second["offers"][0]["stale"])
         self.assertTrue(second["issues"])
+        self.assertFalse(second["warnings"])
         changed = await c.refresh(f, {**CONFIG, "postcode": "3100"}, second)
         self.assertFalse(changed["offers"])
 

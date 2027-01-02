@@ -30,6 +30,9 @@ template:
           distributor: "{{ ranking_response.get('distributor', none) }}"
           catalogue_last_attempt: "{{ ranking_response.get('catalogue_last_attempt', none) }}"
           catalogue_partial: "{{ ranking_response.get('catalogue_partial', false) }}"
+          catalogue_stale: "{{ ranking_response.get('catalogue_stale', false) }}"
+          catalogue_issues: "{{ ranking_response.get('catalogue_issues', []) }}"
+          catalogue_warnings: "{{ ranking_response.get('catalogue_warnings', []) }}"
           counts: >-
             {{ {'ranked': ranking_response.get('ranked', []) | count, 'review': ranking_response.get('eligibility_review', []) | count, 'skipped': ranking_response.get('not_scored', []) | count} }}
           # These templates must emit only the list literal, without folded whitespace.

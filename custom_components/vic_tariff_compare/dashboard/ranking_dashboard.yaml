@@ -33,7 +33,9 @@ views:
 
           {% if h.days_omitted %}**{{ h.days_omitted }} days omitted** because the required complete history was not available.{% endif %}
 
-          {% if state_attr(entity, 'catalogue_partial') %}**Catalogue incomplete or stale.** The ranking does not represent every advertised offer.{% endif %}
+          {% if state_attr(entity, 'catalogue_partial') %}**Some tariff feeds or plan details could not be retrieved.** Results may omit offers. {{ state_attr(entity, 'catalogue_issues')[:3] | join('; ') | e }}{% endif %}
+          {% if state_attr(entity, 'catalogue_stale') %}**Catalogue data is more than 25 hours old** and may no longer be current.{% endif %}
+          {% if state_attr(entity, 'catalogue_warnings') %}**Catalogue discovery reported routes that could not be used.** Some offers may be missing; this does not mean successfully retrieved feeds are stale. {{ state_attr(entity, 'catalogue_warnings')[:3] | join('; ') | e }}{% endif %}
 
           Calculated {{ as_local(as_datetime(status)).strftime('%d %b %Y %H:%M') }}. Recalculate after changing the supply location or grid sensors. Uses current rates, not historic bills.
           {% endif %}
