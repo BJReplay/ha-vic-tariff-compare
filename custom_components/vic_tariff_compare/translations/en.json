@@ -47,6 +47,27 @@
           "has_ev": "Do you have an electric vehicle?"
         }
       },
+      "eligibility": {
+        "title": "Eligibility profile",
+        "description": "Set factual customer attributes and choose which plan conditions you are willing to accept. Condition choices default to accepted; turn off any condition you would not accept. Applicable network tariff wording is not used as a restriction.",
+        "data": {
+          "customer_type": "Customer type",
+          "has_smart_meter": "Do you have a smart meter?",
+          "is_pensioner": "Are you a pensioner?",
+          "accept_direct_debit": "Accept plans requiring direct debit",
+          "accept_digital_communications": "Accept plans requiring digital communications",
+          "accept_concession_restrictions": "Accept plans with concession or Centrelink restrictions",
+          "accept_payment_assistance_restrictions": "Accept plans with payment-plan or assistance restrictions",
+          "accept_life_support_restrictions": "Accept plans with life-support restrictions",
+          "accept_income_restrictions": "Accept plans with income restrictions",
+          "accept_investor_restrictions": "Accept plans with sophisticated-investor restrictions",
+          "accept_solar_requirements": "Accept plans with solar requirements",
+          "accept_vpp_requirements": "Accept plans with VPP requirements",
+          "accept_membership_requirements": "Accept plans with membership requirements",
+          "accept_bundle_requirements": "Accept plans requiring bundled products",
+          "accept_submeter_restrictions": "Accept plans with sub-meter restrictions"
+        }
+      },
       "equipment_sensors": {
         "title": "Choose optional equipment sensors",
         "description": "Leave any unavailable sensor blank. Battery energy means cumulative charge or discharge throughput, not state of charge or stored capacity. Battery power can be signed; do not assume its polarity. Select charger-side energy and power, not vehicle state of charge.",
@@ -60,7 +81,7 @@
       },
       "review": {
         "title": "Review comparison setup",
-        "description": "{postcode} · {distributor}\n\nGrid import: {grid_import}\nGrid export: {grid_export}\nBattery: {battery} · EV: {ev}\nEquipment sensors: {equipment_sensors}\nEquipment sensors without usable hourly history: {waiting}\n\nHourly grid coverage: {history}\n\nThe comparison applies currently advertised rates to recorded use, not historical rates. Equipment readings are not added to grid use. The catalogue refresh starts after saving. This release does not calculate or rank plan costs.",
+        "description": "{postcode} · {distributor}\n\nCustomer type: {customer_type} · Smart meter: {smart_meter} · Pensioner: {pensioner}\nGrid import: {grid_import}\nGrid export: {grid_export}\nBattery: {battery} · EV: {ev}\nEquipment sensors: {equipment_sensors}\nEquipment sensors without usable hourly history: {waiting}\n\nHourly grid coverage: {history}\n\nThe comparison applies currently advertised rates to recorded use, not historical rates. Equipment readings are not added to grid use. The catalogue refresh starts after saving. This release does not calculate or rank plan costs.",
         "data": {
           "review_action": "Next action"
         }
@@ -81,6 +102,31 @@
     "abort": {
       "already_configured": "This Home Assistant instance already has a comparison setup. Use Reconfigure to edit it.",
       "reconfigure_successful": "The comparison configuration was updated."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Eligibility profile",
+        "description": "Set factual customer attributes and choose which plan conditions you are willing to accept. Conditions default to accepted unless you opt out.",
+        "data": {
+          "customer_type": "Customer type",
+          "has_smart_meter": "Do you have a smart meter?",
+          "is_pensioner": "Are you a pensioner?",
+          "accept_direct_debit": "Accept plans requiring direct debit",
+          "accept_digital_communications": "Accept plans requiring digital communications",
+          "accept_concession_restrictions": "Accept plans with concession or Centrelink restrictions",
+          "accept_payment_assistance_restrictions": "Accept plans with payment-plan or assistance restrictions",
+          "accept_life_support_restrictions": "Accept plans with life-support restrictions",
+          "accept_income_restrictions": "Accept plans with income restrictions",
+          "accept_investor_restrictions": "Accept plans with sophisticated-investor restrictions",
+          "accept_solar_requirements": "Accept plans with solar requirements",
+          "accept_vpp_requirements": "Accept plans with VPP requirements",
+          "accept_membership_requirements": "Accept plans with membership requirements",
+          "accept_bundle_requirements": "Accept plans requiring bundled products",
+          "accept_submeter_restrictions": "Accept plans with sub-meter restrictions"
+        }
+      }
     }
   }
 }

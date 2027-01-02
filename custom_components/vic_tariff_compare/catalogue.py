@@ -183,7 +183,7 @@ class Client:
 
 
 async def refresh(client, config, old=None):
-    location = [config["postcode"], config["distributor"]]
+    location = [config["postcode"], config["distributor"], config.get("customer_type", "RESIDENTIAL")]
     old = old if old and old.get("location") == location else {}
     feeds, details, offers = {}, {}, []
     now = datetime.now(UTC)
@@ -208,7 +208,7 @@ async def refresh(client, config, old=None):
             continue
         feeds[base] = feed
         for row in feed["rows"]:
-            geo = location_match(row, *location, now=now)
+            geo = location_match(row, *location[:2], now=now, customer_type=location[2])
             if not stale and geo == "excluded":
                 continue
             if geo == "excluded":
@@ -235,7 +235,12 @@ async def refresh(client, config, old=None):
                 stale = True
                 issues.append(f"Plan {key}: {exc}")
         if item.get("detail"):
-            checked = location_match({**summary, **item["detail"]}, *location, now=now) # pyright: ignore[reportGeneralTypeIssues]
+            checked = location_match(
+                {**summary, **item["detail"]},
+                *location[:2],
+                now=now,
+                customer_type=location[2],
+            ) # pyright: ignore[reportGeneralTypeIssues]
             geo = "excluded" if checked == "excluded" else "review" if "review" in (checked, geo) else "match"
         return key, item, {"summary": summary, "geography": geo, "stale": stale}
 
