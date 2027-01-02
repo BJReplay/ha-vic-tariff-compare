@@ -84,7 +84,13 @@ def _replay(snapshot, problem, config, readings, start, end, now):
     for row in snapshot["offers"]:
         summary = row["summary"]
         detail = snapshot["details"].get(summary["planId"], {}).get("detail")
-        checked = location_match({**summary, **(detail or {})}, config["postcode"], config["distributor"], now=now)
+        checked = location_match(
+            {**summary, **(detail or {})},
+            config["postcode"],
+            config["distributor"],
+            now=now,
+            customer_type=config.get("customer_type", "RESIDENTIAL"),
+        )
         if checked == "excluded":
             continue
         flags = {

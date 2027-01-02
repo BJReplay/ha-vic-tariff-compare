@@ -40,6 +40,16 @@ class EligibilityTests(unittest.TestCase):
     def test_invalid_geography_is_review(self):
         self.assertEqual(e.location_match({**PLAN, "geography": None}, "3000", "CITIPOWER"), "review")
 
+    def test_customer_type_matches_selected_business_profile(self):
+        business = {**PLAN, "customerType": "BUSINESS"}
+        self.assertEqual(e.location_match(business, "3000", "CITIPOWER", customer_type="BUSINESS"), "match")
+        self.assertEqual(e.location_match(PLAN, "3000", "CITIPOWER", customer_type="BUSINESS"), "excluded")
+        self.assertEqual(
+            e.location_match({k: v for k, v in business.items() if k != "customerType"}, "3000", "CITIPOWER", customer_type="BUSINESS"),
+            "review",
+        )
+        self.assertEqual(e.assess(business, {**business, "electricityContract": {}}, {**CONFIG, "customer_type": "BUSINESS"})["status"], "needs_review")
+
     def test_customer_type_default_and_expiry(self):
         p = {"fuelType": "ELECTRICITY"}
         self.assertEqual(e.location_match(p, "3000", "CITIPOWER"), "match")
@@ -54,12 +64,44 @@ class EligibilityTests(unittest.TestCase):
         self.assertEqual(e.assess(PLAN, d, {**CONFIG, "has_ev": "unknown"})["status"], "needs_review")
 
     def test_complex_alternatives_and_membership_need_review(self):
-        for code, text in [("EXISTING_BATTERY", "Require a battery or EV"), ("ORG_MEMBER", "Must be a club member"), ("OTHER", "Must own an EV and join our VPP")]:
-            self.assertEqual(e.assess(PLAN, detail(code, text), CONFIG)["status"], "needs_review")
+        self.assertEqual(e.assess(PLAN, detail("EXISTING_BATTERY", "Require a battery or EV"), CONFIG)["status"], "needs_review")
+        self.assertEqual(e.assess(PLAN, detail("ORG_MEMBER", "Must be a club member"), CONFIG)["status"], "known_checks_met")
+        self.assertEqual(e.assess(PLAN, detail("OTHER", "Must own an EV and join our VPP"), CONFIG)["status"], "not_eligible")
+
+    def test_smart_meter_and_customer_type_requirements(self):
+        d = detail("OTHER", "Available to residential customers with a compatible smart meter that can be read remotely.")
+        self.assertEqual(e.assess(PLAN, d, CONFIG)["status"], "known_checks_met")
+        self.assertEqual(e.assess(PLAN, d, {**CONFIG, "has_smart_meter": False})["status"], "not_eligible")
+        self.assertEqual(e.assess(PLAN, d, {**CONFIG, "customer_type": "BUSINESS"})["status"], "not_eligible")
+
+    def test_pensioner_status_and_willingness_to_accept_restrictions(self):
+        only_pensioners = detail("OTHER", "Available to pensioners only")
+        self.assertEqual(e.assess(PLAN, only_pensioners, CONFIG)["status"], "needs_review")
+        self.assertEqual(e.assess(PLAN, only_pensioners, {**CONFIG, "is_pensioner": "yes"})["status"], "known_checks_met")
+        self.assertEqual(e.assess(PLAN, only_pensioners, {**CONFIG, "is_pensioner": "no"})["status"], "not_eligible")
+
+        terms = detail(
+            "OTHER",
+            "Direct debit and digital communications. No concession card or Centrelink. "
+            "No payment plan or payment assistance. No life support. Income over $80k. "
+            "Solar, VPP and membership requirements.",
+        )
+        self.assertEqual(e.assess(PLAN, terms, CONFIG)["status"], "known_checks_met")
+        self.assertEqual(e.assess(PLAN, terms, {**CONFIG, "accept_direct_debit": False})["status"], "not_eligible")
+
+    def test_universal_availability_and_network_tariff_text_are_not_restrictions(self):
+        d = {
+            **PLAN,
+            "additionalInformation": {"eligibilityUri": "https://retailer.example/eligibility"},
+            "electricityContract": {
+                "eligibility": [{"type": "OTHER", "information": "Available to all customers on the applicable network tariff code"}]
+            },
+        }
+        self.assertEqual(e.assess(PLAN, d, CONFIG)["status"], "no_restrictions_reported")
 
     def test_incomplete_detail_and_dual_fuel(self):
         self.assertEqual(e.assess(PLAN, None, CONFIG)["status"], "needs_review")
-        self.assertEqual(e.assess(PLAN, {**PLAN, "fuelType": "DUAL", "electricityContract": {}}, CONFIG)["status"], "needs_review")
+        self.assertEqual(e.assess(PLAN, {**PLAN, "fuelType": "DUAL", "electricityContract": {}}, CONFIG)["status"], "no_restrictions_reported")
 
     def test_no_conditions_is_not_retailer_approval(self):
         self.assertEqual(e.assess(PLAN, {**PLAN, "electricityContract": {}}, CONFIG)["status"], "no_restrictions_reported")

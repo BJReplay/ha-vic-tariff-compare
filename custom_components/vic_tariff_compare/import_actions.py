@@ -59,7 +59,12 @@ def _compare(snapshot, config, intervals, now, runtime_problem):
     for row in snapshot["offers"]:
         summary = row["summary"]
         detail = snapshot["details"].get(summary["planId"], {}).get("detail")
-        checked = location_match({**summary, **(detail or {})}, *location, now=now)
+        checked = location_match(
+            {**summary, **(detail or {})},
+            *location,
+            now=now,
+            customer_type=config.get("customer_type", "RESIDENTIAL"),
+        )
         if checked == "excluded":
             continue
         flags = {

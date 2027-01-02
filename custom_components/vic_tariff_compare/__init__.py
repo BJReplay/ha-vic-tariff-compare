@@ -17,7 +17,7 @@ from .boundary_actions import async_setup_boundary_actions
 from .catalogue import Client, public_offer, refresh
 from .const import DOMAIN
 from .dashboard_strategy import async_register_dashboard, async_remove_dashboard_resource
-from .eligibility import location_match
+from .eligibility import PROFILE_DEFAULTS, location_match
 from .history_cache import HourlyHistoryCache
 from .import_actions import async_setup_import_actions
 from .ranking_cache import RankingResultCache
@@ -28,7 +28,7 @@ _LOGGER = logging.getLogger(__name__)
 class CatalogueRuntime:
     def __init__(self, hass, entry):
         self.hass = hass
-        self.config = dict(entry.data)
+        self.config = {**PROFILE_DEFAULTS, **entry.data, **entry.options}
         self.location = [self.config["postcode"], self.config["distributor"]]
         self.store = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}")
         self.history_store = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.history")
@@ -81,7 +81,15 @@ class CatalogueRuntime:
         for item in snapshot.get("offers", []):
             summary = item["summary"]
             detail = snapshot["details"].get(summary["planId"], {}).get("detail") or {}
-            if location_match({**summary, **detail}, *self.location, now=now) == "excluded":
+            if (
+                location_match(
+                    {**summary, **detail},
+                    *self.location,
+                    now=now,
+                    customer_type=self.config["customer_type"],
+                )
+                == "excluded"
+            ):
                 continue
             row = {**item, "stale": item["stale"] or old or bool(self.problem)}
             if row["geography"] == "match" and not row["stale"] and (brand := summary.get("brandName") or summary.get("brand")):
@@ -160,6 +168,7 @@ async def async_setup(hass, config):
 
 async def async_setup_entry(hass, entry):
     runtime = entry.runtime_data = CatalogueRuntime(hass, entry)
+    entry.async_on_unload(entry.add_update_listener(_async_reload_entry))
 
     async def daily(_now):
         runtime.start()
@@ -168,6 +177,10 @@ async def async_setup_entry(hass, entry):
     runtime.start()
     await async_register_dashboard(hass)
     return True
+
+
+async def _async_reload_entry(hass, entry):
+    await hass.config_entries.async_reload(entry.entry_id)
 
 
 async def async_unload_entry(hass, entry):

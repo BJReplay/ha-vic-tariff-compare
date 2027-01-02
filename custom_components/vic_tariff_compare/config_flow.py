@@ -11,7 +11,7 @@ import voluptuous as vol  # pyright: ignore[reportMissingImports]
 from homeassistant.components.energy import async_get_manager  # pyright: ignore[reportMissingImports]
 from homeassistant.components.recorder import get_instance  # pyright: ignore[reportMissingImports]
 from homeassistant.components.recorder.statistics import get_metadata, statistics_during_period  # pyright: ignore[reportMissingImports]
-from homeassistant.config_entries import ConfigFlow  # pyright: ignore[reportMissingImports]
+from homeassistant.config_entries import ConfigFlow, OptionsFlow  # pyright: ignore[reportMissingImports]
 from homeassistant.helpers import entity_registry as er  # pyright: ignore[reportMissingImports]
 from homeassistant.helpers import selector as sel  # pyright: ignore[reportMissingImports]
 from homeassistant.util import dt as dt_util  # pyright: ignore[reportMissingImports]
@@ -25,6 +25,7 @@ from .energy_sources import (
     statistics_for_connections,
     statistics_result_unit,
 )
+from .eligibility import PROFILE_DEFAULTS
 from .location import suggest_location
 
 _LOGGER = logging.getLogger(__name__)
@@ -49,6 +50,21 @@ SENSOR_FIELDS = GRID_FIELDS | DEVICE_FIELDS
 LOCAL_TZ = ZoneInfo("Australia/Melbourne")
 PRESENCE = {"yes": "Yes", "no": "No", "unknown": "Not specified"}
 SOURCE_MODES = {"dashboard": "Use Energy Dashboard meters", "manual": "Select sensors manually"}
+CUSTOMER_TYPES = {"RESIDENTIAL": "Residential", "BUSINESS": "Commercial"}
+ACCEPTANCE_FIELDS = {
+    "accept_direct_debit": "Direct debit",
+    "accept_digital_communications": "Digital communications",
+    "accept_concession_restrictions": "Concession or Centrelink restrictions",
+    "accept_payment_assistance_restrictions": "Payment-plan or assistance restrictions",
+    "accept_life_support_restrictions": "Life-support restrictions",
+    "accept_income_restrictions": "Income restrictions",
+    "accept_investor_restrictions": "Sophisticated-investor restrictions",
+    "accept_solar_requirements": "Solar requirements",
+    "accept_vpp_requirements": "VPP requirements",
+    "accept_membership_requirements": "Membership requirements",
+    "accept_bundle_requirements": "Bundled-product requirements",
+    "accept_submeter_restrictions": "Sub-meter restrictions",
+}
 
 
 def _choices(values):
@@ -95,6 +111,10 @@ class VicTariffCompareConfigFlow(ConfigFlow, domain=DOMAIN):  # pyright: ignore[
             **kwargs,
         )
 
+    @staticmethod
+    def async_get_options_flow(config_entry):
+        return VicTariffCompareOptionsFlow(config_entry)
+
     def _selected_id(self, data, key):
         value = data.get(key)
         registry_ids = data.get("sensor_registry_ids", {}).get(key)
@@ -114,7 +134,7 @@ class VicTariffCompareConfigFlow(ConfigFlow, domain=DOMAIN):  # pyright: ignore[
     async def async_step_reconfigure(self, user_input=None):
         """Restore saved selections and start the reconfiguration flow."""
         self._entry = self._get_reconfigure_entry()
-        self._draft = dict(self._entry.data)
+        self._draft = {**self._entry.data, **self._entry.options}
         for key in SENSOR_FIELDS:
             self._draft[key] = self._selected_id(self._entry.data, key)
         self._location_loaded = True
@@ -288,7 +308,7 @@ class VicTariffCompareConfigFlow(ConfigFlow, domain=DOMAIN):  # pyright: ignore[
                     self._draft[key] = None
             if "yes" in (self._draft["has_battery"], self._draft["has_ev"]):
                 return await self.async_step_equipment_sensors()
-            return await self.async_step_review()
+            return await self.async_step_eligibility()
         return self._form("equipment", fields, values=self._draft)
 
     async def async_step_equipment_sensors(self, user_input=None):
@@ -307,10 +327,26 @@ class VicTariffCompareConfigFlow(ConfigFlow, domain=DOMAIN):  # pyright: ignore[
                 seen.add(entity)
             if not errors:
                 self._draft.update(chosen)
-                return await self.async_step_review()
+                return await self.async_step_eligibility()
         return self._form(
             "equipment_sensors", {vol.Optional(k): _pick(v) for k, v in fields.items()}, errors, self._draft | (user_input or {})
         )
+
+    async def async_step_eligibility(self, user_input=None):
+        """Collect customer attributes and acceptable plan conditions."""
+        fields = {
+            vol.Required("customer_type", default=PROFILE_DEFAULTS["customer_type"]): _choices(CUSTOMER_TYPES),
+            vol.Required("has_smart_meter", default=PROFILE_DEFAULTS["has_smart_meter"]): sel.BooleanSelector(),
+            vol.Required("is_pensioner", default=PROFILE_DEFAULTS["is_pensioner"]): _choices(PRESENCE),
+            **{
+                vol.Required(key, default=PROFILE_DEFAULTS[key]): sel.BooleanSelector()
+                for key in ACCEPTANCE_FIELDS
+            },
+        }
+        if user_input is not None:
+            self._draft.update(user_input)
+            return await self.async_step_review()
+        return self._form("eligibility", fields, values=self._draft)
 
     async def _validate(self, choices):
         selected = {key: value if isinstance(value, list) else [value] for key, value in choices.items() if value}
@@ -438,8 +474,33 @@ class VicTariffCompareConfigFlow(ConfigFlow, domain=DOMAIN):  # pyright: ignore[
                 "grid_export": ", ".join(_as_list(self._draft.get("grid_export"))) or "No export",
                 "battery": PRESENCE[self._draft["has_battery"]],
                 "ev": PRESENCE[self._draft["has_ev"]],
+                "customer_type": CUSTOMER_TYPES[self._draft["customer_type"]],
+                "smart_meter": "Yes" if self._draft["has_smart_meter"] else "No",
+                "pensioner": PRESENCE[self._draft["is_pensioner"]],
                 "equipment_sensors": selected,
                 "waiting": ", ".join(waiting) or "None",
                 "history": period,
             },
         )
+
+
+class VicTariffCompareOptionsFlow(OptionsFlow):
+    """Edit eligibility-profile values without reconfiguring energy sensors."""
+
+    def __init__(self, config_entry):
+        self.config_entry = config_entry
+
+    async def async_step_init(self, user_input=None):
+        values = {**PROFILE_DEFAULTS, **self.config_entry.data, **self.config_entry.options}
+        fields = {
+            vol.Required("customer_type", default=values["customer_type"]): _choices(CUSTOMER_TYPES),
+            vol.Required("has_smart_meter", default=values["has_smart_meter"]): sel.BooleanSelector(),
+            vol.Required("is_pensioner", default=values["is_pensioner"]): _choices(PRESENCE),
+            **{
+                vol.Required(key, default=values[key]): sel.BooleanSelector()
+                for key in ACCEPTANCE_FIELDS
+            },
+        }
+        if user_input is not None:
+            return self.async_create_entry(title="", data=user_input)
+        return self.async_show_form(step_id="init", data_schema=vol.Schema(fields))
