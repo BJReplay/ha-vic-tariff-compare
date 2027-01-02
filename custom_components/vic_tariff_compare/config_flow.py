@@ -113,7 +113,7 @@ class VicTariffCompareConfigFlow(ConfigFlow, domain=DOMAIN):  # pyright: ignore[
 
     @staticmethod
     def async_get_options_flow(config_entry):
-        return VicTariffCompareOptionsFlow(config_entry)
+        return VicTariffCompareOptionsFlow()
 
     def _selected_id(self, data, key):
         value = data.get(key)
@@ -486,9 +486,6 @@ class VicTariffCompareConfigFlow(ConfigFlow, domain=DOMAIN):  # pyright: ignore[
 
 class VicTariffCompareOptionsFlow(OptionsFlow):
     """Edit eligibility-profile values without reconfiguring energy sensors."""
-
-    def __init__(self, config_entry):
-        self.config_entry = config_entry
 
     async def async_step_init(self, user_input=None):
         values = {**PROFILE_DEFAULTS, **self.config_entry.data, **self.config_entry.options}
